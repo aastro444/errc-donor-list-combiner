@@ -29,9 +29,6 @@ input[type=text]{font:inherit;width:78px;padding:4px 8px;border:1px solid #9aa7b
 select{font:inherit;font-size:15px;padding:4px;border:1px solid #9aa7b4;border-radius:6px;background:#fff}
 .use{font:inherit;font-weight:600;color:#fff;background:var(--navy);border:0;border-radius:8px;padding:9px 16px;margin:10px 10px 0 0;cursor:pointer}
 td .x{display:block;padding:2px 0}
-.pair{display:flex;gap:14px;align-items:flex-start;padding:12px 2px;border-bottom:1px solid var(--line)}
-.pair input{width:22px;height:22px;margin:3px 0 0;flex:none}
-.pair label{cursor:pointer}
 #go{font-family:inherit;font-weight:600;font-size:20px;line-height:1;color:#fff;background:var(--navy);border:0;border-radius:10px;padding:18px 30px;margin:26px 0 8px;cursor:pointer}
 #go:disabled{background:#aab6c1;cursor:default}
 #done{color:var(--ok);font-weight:600}
@@ -48,7 +45,6 @@ ul{margin:8px 0;padding-left:22px}li{margin:3px 0}
 <section id="res" hidden>
 <h2>Your files</h2>
 <table><thead><tr><th>Year</th><th>File</th><th class="n">Donors</th><th class="n">Total</th><th></th></tr></thead><tbody id="files"></tbody></table>
-<div id="ask" hidden><h2>Are these the same donor?</h2><p class="mute">Tick a pair to put them on one row. Leave it empty to keep two rows.</p><div id="pairs"></div></div>
 <button id="go" type="button">Make the Excel file</button>
 <p id="sum"></p><p id="done" role="status"></p>
 <div id="notes"></div>
@@ -56,9 +52,6 @@ ul{margin:8px 0;padding-left:22px}li{margin:3px 0}
 </main>
 <script>
 "use strict";
-/* ---------- optional: names you already checked, as ["name A","name B"] pairs ---------- */
-const SAME=[];
-const SEPARATE=[];
 /* ---------- helpers ---------- */
 const $=id=>document.getElementById(id);
 const clean=s=>String(s==null?"":s).replace(/\s+/g," ").trim();
@@ -66,7 +59,6 @@ const norm=s=>clean(String(s).toLowerCase().replace(/&/g," and ").replace(/[^\p{
 const akey=s=>String(s).toLowerCase().replace(/[^\p{L}\p{N}]/gu,"");
 const money=n=>(n<0?"-$":"$")+Math.abs(n).toLocaleString("en-US",{minimumFractionDigits:n%1?2:0,maximumFractionDigits:2});
 const el=(t,txt,cls)=>{const e=document.createElement(t);if(txt!=null)e.textContent=txt;if(cls)e.className=cls;return e};
-const pk=(a,b)=>[a,b].sort().join("|");
 /* ---------- read .xlsx ---------- */
 async function unzip(buf){
   const d=new DataView(buf),u=new Uint8Array(buf);
@@ -233,12 +225,10 @@ function openFile(sheets,file){ // one entry for each list in the file
   if(left.length)out[0].notes.push(`These sheets in ${file} were not used: ${left.map(s=>s.name).join(", ")}. If one is a donor list, use “Columns” to pick it.`);
   return out;}
 /* ---------- combine ---------- */
-const alias={};for(const[a,b]of SAME)alias[norm(a)]=norm(b);
-const apart=new Set(SEPARATE.map(([a,b])=>pk(norm(a),norm(b))));
-const key0=n=>{const k=norm(n)||n;return alias[k]||k};
-function combine(files,ticked){
+const key0=n=>norm(n)||n;
+function combine(files,same=[]){
   const up={},root=k=>{while(up[k])k=up[k];return k};
-  for(const p of ticked){const[a,b]=p.split("|").map(root);if(a!==b)up[a]=b;}
+  for(const p of same){const[a,b]=p.map(root);if(a!==b)up[a]=b;}
   const g=new Map(),years=files.map(f=>f.year).sort();
   for(const f of[...files].sort((a,b)=>a.year-b.year))for(const x of f.list){
     const k=root(key0(x.name));if(!g.has(k))g.set(k,[]);g.get(k).push({...x,year:f.year});}
@@ -251,7 +241,7 @@ function combine(files,ticked){
       const s=a.find(y=>sameAddr(y,x.addr));if(s)spell.add(`${name}: kept “${s}” (${x.year} has “${x.addr}”)`);else a.push(x.addr);}
     const other=[...new Map(v.map(x=>[norm(x.name),x.name])).values()].filter(n=>norm(n)!==norm(name));
     if(other.length)merged.push(`${name}: also listed as ${other.join(", ")}`);
-    recs.push({k,name,addr:a[0]||"",addr2:a[1]||"",more:a.length>2,amt});}
+    recs.push({k,name,addr:a[0]||"",addr2:a[1]||"",more:a.length>2,amt,all:a,yrs:new Set(v.map(x=>x.year))});}
   const lo=r=>r.name.toLowerCase();recs.sort((a,b)=>lo(a)<lo(b)?-1:lo(a)>lo(b)?1:0);
   return{years,recs,twice:[...new Set(twice)],merged,spell:[...spell]};}
 function near(a,b){ // 1-2 letters different
@@ -261,14 +251,20 @@ function near(a,b){ // 1-2 letters different
 const digits=s=>(s.match(/\d+/g)||[]).join(" ");
 function sameAddr(a,b){const c=s=>String(s).replace(/(\d{5})-\d{4}\b/g,"$1").replace(/\b1\/2\b/g," ");a=c(a);b=c(b);
   return digits(a)===digits(b)&&(akey(a)===akey(b)||(digits(a)!==""&&near(akey(a),akey(b))));}
-function suggest(recs){
-  const out=[],w=r=>r.k.split(" ").filter(x=>x!=="and").sort().join(" ");
+/* Same donor, written differently? One row if the words are the same in another order, or if the address is the same,
+   at least 2 names match, and the two never gave in the same year. Anything else stays on separate rows. */
+const NICK={};for(const g of["joseph joe joey","virginia ginny","lawrence larry","raymond ray","robert bob rob bobby","william bill will billy","james jim jimmy","john jack johnny","michael mike","richard rick dick rich","thomas tom tommy","david dave","daniel dan danny","charles charlie chuck","edward ed eddie ted","elizabeth liz beth betty","katherine catherine kathy cathy kate katie","margaret peggy maggie","patricia pat patty pattie","susan sue","barbara barb","deborah debbie deb debra","kenneth ken","donald don","ronald ron","stephen steven steve","andrew andy drew","anthony tony","samuel sam","benjamin ben","matthew matt","christopher chris","timothy tim","gregory greg","jeffrey jeff","jennifer jenny jen","rebecca becky","pamela pam","cynthia cindy","frederick fred","gerald jerry","leonard len lenny","nicholas nick","peter pete","philip phillip phil","walter walt","albert al","alexander alex","theodore theo"]){const w=g.split(" ");for(const x of w)NICK[x]=w[0];}
+const words=k=>new Set(k.split(" ").filter(x=>x.length>1&&x!=="and").map(x=>NICK[x]||x));
+function sameDonors(recs){
+  const same=[],apart=[],w=r=>r.k.split(" ").filter(x=>x!=="and").sort(),W=recs.map(r=>w(r).join(" ")),T=recs.map(r=>words(r.k));
   for(let i=0;i<recs.length;i++)for(let j=i+1;j<recs.length;j++){
-    const a=recs[i],b=recs[j],id=pk(a.k,b.k);if(apart.has(id))continue;
-    const A=[a.addr,a.addr2].filter(s=>/\d/.test(s)),B=[b.addr,b.addr2].filter(s=>/\d/.test(s));
-    const why=A.some(x=>B.some(y=>sameAddr(x,y)))?"Same address":w(a)===w(b)?"Same words in a different order":a.k.length>7&&near(a.k,b.k)?"Almost the same spelling":"";
-    if(why)out.push({id,a,b,why});}
-  return out;}
+    const a=recs[i],b=recs[j];
+    if(W[i]===W[j]&&T[i].size>1){same.push([a.k,b.k]);continue}
+    const ad=a.all.some(x=>/\d/.test(x)&&b.all.some(y=>sameAddr(x,y)));
+    if(ad&&[...T[i]].filter(x=>T[j].has(x)).length>1&&![...a.yrs].some(y=>b.yrs.has(y)))same.push([a.k,b.k]);
+    else if(ad)apart.push(`${a.name} and ${b.name} (same address)`);
+    else if(a.k.length>7&&near(a.k,b.k))apart.push(`${a.name} and ${b.name} (almost the same spelling)`);}
+  return{same,apart};}
 /* ---------- write .xlsx ---------- */
 const crcT=Array.from({length:256},(_,n)=>{for(let k=0;k<8;k++)n=n&1?0xEDB88320^(n>>>1):n>>>1;return n>>>0});
 const crc=u=>{let c=~0;for(const b of u)c=crcT[(c^b)&255]^(c>>>8);return~c>>>0};
@@ -310,7 +306,7 @@ function makeBook({years,recs}){
     ["xl/_rels/workbook.xml.rels",hd+`<Relationships xmlns="${pr}relationships"><Relationship Id="rId1" Type="${od}/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="${od}/styles" Target="styles.xml"/></Relationships>`],
     ["xl/styles.xml",styles],["xl/worksheets/sheet1.xml",sheet]])};}
 /* ---------- page ---------- */
-let files=[],ticked=new Set(),errs=[],result=null;
+let files=[],errs=[],result=null;
 async function addFiles(list){
   errs=[];
   for(const f of list){
@@ -359,21 +355,16 @@ function draw(){
   if(bad.length)box.append(el("div",`Type the 4-digit year for: ${bad.map(label).join(", ")}`,"msg"));
   const todo=files.filter(f=>!f.m);if(todo.length)box.append(el("div",`Pick the columns for: ${todo.map(label).join(", ")}`,"msg warn"));
   if(dup.length)box.append(el("div",`Two lists are marked ${dup[0]}. Remove one, or fix its year.`,"msg"));
-  const ok=!bad.length&&!dup.length&&!todo.length;$("go").disabled=!ok;$("ask").hidden=true;$("sum").textContent="";$("notes").replaceChildren();result=null;if(!ok)return;
-  const pairs=suggest(combine(files,[]).recs);ticked=new Set([...ticked].filter(t=>pairs.some(p=>p.id===t)));
-  $("ask").hidden=!pairs.length;
-  $("pairs").replaceChildren(...pairs.map((p,i)=>{
-    const d=el("div",null,"pair"),c=el("input"),l=el("label"),b=el("b",`${p.a.name}  =  ${p.b.name}`);c.type="checkbox";c.id="p"+i;l.htmlFor=c.id;c.checked=ticked.has(p.id);
-    c.onchange=()=>{c.checked?ticked.add(p.id):ticked.delete(p.id);$("done").textContent="";totals()};
-    l.append(b,el("br"),el("span",p.why+(p.why==="Same address"?": "+p.a.addr:""),"mute"));d.append(c,l);return d;}));
+  const ok=!bad.length&&!dup.length&&!todo.length;$("go").disabled=!ok;$("sum").textContent="";$("notes").replaceChildren();result=null;if(!ok)return;
   totals();}
 function totals(){
-  result=combine(files,ticked);const r=result.recs,n=$("notes");n.replaceChildren();
+  const d=sameDonors(combine(files).recs);result=combine(files,d.same);const r=result.recs,n=$("notes");n.replaceChildren();
   $("sum").textContent=`${r.length} donors, ${result.years.length} year${result.years.length>1?"s":""}, ${money(files.reduce((a,f)=>a+f.list.reduce((s,z)=>s+(z.amt||0),0),0))} in all.`;
   block(n,"Please check these rows",[...files.flatMap(f=>f.notes.map(x=>`${f.year}, ${x}`)),...result.twice,...r.filter(x=>x.more).map(x=>`${x.name} has more than 2 addresses. The 2 newest were kept.`)],true);
   block(n,"Donors with no address",r.filter(x=>!x.addr).map(x=>x.name));
   block(n,"Addresses spelled differently (newest one kept)",result.spell);
-  block(n,"Names put together on one row",result.merged);}
+  block(n,"Names put together on one row",result.merged);
+  block(n,"Similar names kept on separate rows",d.apart);}
 $("go").onclick=()=>{const b=makeBook(result),a=el("a");a.href=URL.createObjectURL(b.blob);a.download=b.name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000);$("done").textContent=`Done. Look in your Downloads folder for “${b.name}”.`;};
 $("drop").onclick=()=>$("pick").click();
 $("pick").onchange=e=>{addFiles([...e.target.files]);e.target.value=""};
