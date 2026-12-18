@@ -2,7 +2,7 @@
 
 Puts yearly donor lists (Excel) into one Excel file: one row per donor, one column per year.
 
-**Use it here: https://grokc444.github.io/errc-donor-list-combiner/**
+**Use it here: https://aastro444.github.io/errc-donor-list-combiner/**
 
 1. Drop in all the yearly files: Excel (.xlsx or .xls) or CSV. Check the year next to each one.
 2. Click **Make the Excel file**. It goes to your Downloads folder.
