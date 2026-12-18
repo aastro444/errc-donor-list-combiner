@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:">
+<title>ERRC Donor List Combiner</title>
+<style>
+:root{--navy:#1F4E78;--line:#d5dbe1;--soft:#f4f7fa;--ok:#2c7a37;--bad:#b3261e}
+*{box-sizing:border-box}
+body{font:17px/1.5 -apple-system,"Helvetica Neue",Arial,sans-serif;color:#1d1d1f;background:#fff;margin:0}
+main{max-width:860px;margin:0 auto;padding:36px 22px 70px}
+h1{font-size:30px;color:var(--navy);margin:0 0 4px}
+h2{font-size:20px;color:var(--navy);margin:34px 0 8px}
+p{margin:6px 0}.mute{color:#5b6570;font-size:15px}
+#drop{display:block;width:100%;margin:20px 0 10px;padding:38px 20px;border:2px dashed #8fa9c0;border-radius:12px;background:var(--soft);color:var(--navy);font-family:inherit;font-weight:600;font-size:21px;line-height:1.4;text-align:center;cursor:pointer}
+#drop span{display:block;font-weight:400;font-size:15px;color:#5b6570}
+#drop.over,#drop:hover{background:#e3edf6;border-color:var(--navy)}
+:focus-visible{outline:3px solid #6aa5d8;outline-offset:2px}
+table{border-collapse:collapse;width:100%}
+th,td{text-align:left;padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:14px;color:#5b6570;font-weight:600}
+.n{text-align:right;font-variant-numeric:tabular-nums}
+input[type=text]{font:inherit;width:78px;padding:4px 8px;border:1px solid #9aa7b4;border-radius:6px}
+.x{border:0;background:none;color:#5b6570;font:inherit;font-size:15px;text-decoration:underline;cursor:pointer}
+.msg{padding:10px 14px;border-radius:8px;margin:8px 0;background:#fdecea;color:var(--bad)}
+.warn{background:#fff6df;color:#6b4e00}
+.pair{display:flex;gap:14px;align-items:flex-start;padding:12px 2px;border-bottom:1px solid var(--line)}
+.pair input{width:22px;height:22px;margin:3px 0 0;flex:none}
+.pair label{cursor:pointer}
+#go{font-family:inherit;font-weight:600;font-size:20px;line-height:1;color:#fff;background:var(--navy);border:0;border-radius:10px;padding:18px 30px;margin:26px 0 8px;cursor:pointer}
+#go:disabled{background:#aab6c1;cursor:default}
+#done{color:var(--ok);font-weight:600}
+details{margin:14px 0;border-top:1px solid var(--line);padding-top:12px}summary{cursor:pointer;color:var(--navy)}
+ul{margin:8px 0;padding-left:22px}li{margin:3px 0}
+[hidden]{display:none!important}
+</style></head><body><main>
+<h1>ERRC Donor List Combiner</h1>
+<p>Puts the yearly donor lists into one Excel file: one row per donor, one column per year.</p>
+<button id="drop" type="button">Drop the yearly Excel files here<span>or click to choose them. You can pick all of them at once.</span></button>
+<input id="pick" type="file" accept=".xlsx,.xlsm" multiple hidden>
+<p class="mute">The files stay on this computer. Nothing is sent anywhere, and your original files are not changed.</p>
+<div id="errs" role="alert"></div>
+<section id="res" hidden>
+<h2>Your files</h2>
+<table><thead><tr><th>Year</th><th>File</th><th class="n">Donors</th><th class="n">Total</th><th></th></tr></thead><tbody id="files"></tbody></table>
+<div id="ask" hidden><h2>Are these the same donor?</h2><p class="mute">Tick a pair to put them on one row. Leave it empty to keep two rows.</p><div id="pairs"></div></div>
+<button id="go" type="button">Make the Excel file</button>
+<p id="sum"></p><p id="done" role="status"></p>
+<div id="notes"></div>
+</section>
+</main>
+<script>
+"use strict";
+/* ---------- optional: names you already checked, as ["name A","name B"] pairs ---------- */
+const SAME=[];
+const SEPARATE=[];
+/* ---------- helpers ---------- */
+const $=id=>document.getElementById(id);
+const clean=s=>String(s==null?"":s).replace(/\s+/g," ").trim();
+const norm=s=>clean(String(s).toLowerCase().replace(/&/g," and ").replace(/[^\p{L}\p{N}\s]/gu," "));
+const akey=s=>String(s).toLowerCase().replace(/[^\p{L}\p{N}]/gu,"");
+const money=n=>(n<0?"-$":"$")+Math.abs(n).toLocaleString("en-US",{minimumFractionDigits:n%1?2:0,maximumFractionDigits:2});
+const el=(t,txt,cls)=>{const e=document.createElement(t);if(txt!=null)e.textContent=txt;if(cls)e.className=cls;return e};
+const pk=(a,b)=>[a,b].sort().join("|");
+/* ---------- read .xlsx ---------- */
+async function unzip(buf){
+  const d=new DataView(buf),u=new Uint8Array(buf);
+  if(u[0]===0xD0&&u[1]===0xCF)throw Error("This is an old .xls file or has a password. Open it in Excel, save it as .xlsx without a password, and try again.");
+  let e=u.length-22;while(e>=0&&d.getUint32(e,true)!==0x06054b50)e--;
+  if(e<0)throw Error("This is not an Excel .xlsx file.");
+  let p=d.getUint32(e+16,true);const n=d.getUint16(e+10,true),m={},td=new TextDecoder();
+  for(let i=0;i<n;i++){
+    const meth=d.getUint16(p+10,true),cs=d.getUint32(p+20,true),nl=d.getUint16(p+28,true),xl=d.getUint16(p+30,true),cl=d.getUint16(p+32,true),lo=d.getUint32(p+42,true);
+    m[td.decode(u.subarray(p+46,p+46+nl)).replace(/^\//,"")]={meth,cs,lo};p+=46+nl+xl+cl;}
+  return async name=>{const f=m[name];if(!f)return null;
+    const s=f.lo+30+d.getUint16(f.lo+26,true)+d.getUint16(f.lo+28,true),raw=u.subarray(s,s+f.cs);
+    if(f.meth===0)return td.decode(raw);
+    return new Response(new Blob([raw]).stream().pipeThrough(new DecompressionStream("deflate-raw"))).text();};}
+const tags=(n,t)=>[...n.getElementsByTagNameNS("*",t)];
+const rich=n=>tags(n,"t").filter(t=>t.parentNode.localName!=="rPh").map(t=>t.textContent).join("");
+const colNo=r=>{let n=0;for(const c of r.replace(/\d/g,""))n=n*26+c.charCodeAt(0)-64;return n-1};
+async function readBook(buf){
+  const get=await unzip(buf),xml=s=>new DOMParser().parseFromString(s,"application/xml");
+  const wbs=await get("xl/workbook.xml");if(!wbs)throw Error("This is not an Excel .xlsx file.");
+  const wb=xml(wbs),rel={};
+  for(const r of tags(xml(await get("xl/_rels/workbook.xml.rels")),"Relationship"))rel[r.getAttribute("Id")]=r.getAttribute("Target");
+  const ss=await get("xl/sharedStrings.xml"),str=ss?tags(xml(ss),"si").map(rich):[],out=[];
+  for(const s of tags(wb,"sheet")){
+    if(s.getAttribute("state")&&s.getAttribute("state")!=="visible")continue;
+    const t=rel[s.getAttributeNS("http://schemas.openxmlformats.org/officeDocument/2006/relationships","id")||s.getAttribute("r:id")]||"";
+    const src=await get(t.startsWith("/")?t.slice(1):"xl/"+t);if(!src)continue;
+    const rows=[];let rn=0;
+    for(const r of tags(xml(src),"row")){
+      rn=+r.getAttribute("r")||rn+1;const row=[];let cn=-1;
+      for(const c of tags(r,"c")){
+        const ref=c.getAttribute("r");cn=ref?colNo(ref):cn+1;
+        const ty=c.getAttribute("t"),v=tags(c,"v")[0];let x=null;
+        if(ty==="inlineStr")x=rich(c);else if(v){x=v.textContent;if(ty==="s")x=str[+x];else if(ty==="e")x=null;else if(ty!=="str"&&ty!=="b")x=Number(x);}
+        row[cn]=x;}
+      rows[rn]=row;}
+    out.push(rows);}
+  return out;}
+const filled=v=>v!=null&&clean(v)!=="";
+function toAmount(v){if(typeof v==="number")return v;if(!filled(v))return null;
+  const t=clean(v),neg=/^\(.*\)$/.test(t)||/^-/.test(t),s=t.replace(/[$,\s()\-]/g,"");
+  return /^\d*\.?\d+$/.test(s)?(neg?-1:1)*Number(s):NaN;}
+function findList(sheets){
+  for(const rows of sheets)for(let i=1;i<Math.min(rows.length,40);i++){
+    const r=rows[i];if(!r)continue;const h=Array.from(r,c=>clean(c).toLowerCase().replace(/[:*]/g,""));
+    const n=h.findIndex(c=>/^(donor'?s? ?)?names?$/.test(c)),a=h.findIndex(c=>/^(donation )?amounts?$|^donations?$/.test(c));
+    if(n>=0&&a>n)return{rows,top:i,n,a};}
+  return null;}
+function parseList(sheets,fileName){
+  const f=findList(sheets);
+  if(!f&&sheets.some(s=>s.slice(1,6).some(r=>r&&r.some(c=>clean(c)==="Address 2"))))throw Error("This is already a combined file. Use only the yearly lists.");
+  if(!f)throw Error("I could not find the headings. The sheet needs a “Name” heading, with an “Amount” heading to the right of it.");
+  let title="";for(let i=1;i<f.top;i++)title+=" "+(f.rows[i]||[]).join(" ");
+  const y=(fileName.match(/20\d\d/)||title.match(/20\d\d/)||[""])[0],list=[],notes=[];
+  for(let i=f.top+1;i<f.rows.length;i++){
+    const r=f.rows[i];if(!r)continue;
+    const name=clean(r[f.n]),amt=toAmount(r[f.a]);
+    if(/^(grand )?totals?\b/i.test(name))continue;
+    if(!name){if(amt!==null&&!list.length)notes.push(`Row ${i}: an amount with no name was left out.`);
+      else if(amt!==null)notes.push(`Row ${i}: ${Number.isNaN(amt)?"“"+clean(r[f.a])+"”":money(amt)} has no name, so it was left out (a total, perhaps?).`);continue;}
+    if(amt===null)notes.push(`Row ${i}: ${name} has no amount.`);
+    if(Number.isNaN(amt))notes.push(`Row ${i}: ${name} has “${clean(r[f.a])}” as the amount, which is not a number. It was left blank.`);
+    const addr=clean(r.slice(f.n+1,f.a).filter(filled).map(clean).join(" "));
+    list.push({name,addr,amt:Number.isNaN(amt)?null:amt});}
+  if(!list.length)throw Error("I found the headings but no donors under them.");
+  return{year:y,list,notes};}
+/* ---------- combine ---------- */
+const alias={};for(const[a,b]of SAME)alias[norm(a)]=norm(b);
+const apart=new Set(SEPARATE.map(([a,b])=>pk(norm(a),norm(b))));
+const key0=n=>{const k=norm(n)||n;return alias[k]||k};
+function combine(files,ticked){
+  const up={},root=k=>{while(up[k])k=up[k];return k};
+  for(const p of ticked){const[a,b]=p.split("|").map(root);if(a!==b)up[a]=b;}
+  const g=new Map(),years=files.map(f=>f.year).sort();
+  for(const f of[...files].sort((a,b)=>a.year-b.year))for(const x of f.list){
+    const k=root(key0(x.name));if(!g.has(k))g.set(k,[]);g.get(k).push({...x,year:f.year});}
+  const recs=[],twice=[],merged=[],spell=new Set();
+  for(const[k,v]of g){
+    const amt={},seen={};let name=v[v.length-1].name;
+    for(const x of v){if(seen[x.year])twice.push(`${x.name} is listed more than once in ${x.year}. The amounts were added together.`);seen[x.year]=1;
+      if(x.amt!==null)amt[x.year]=Math.round(((amt[x.year]||0)+x.amt)*100)/100;}
+    const a=[];for(const x of[...v].reverse())if(x.addr&&!a.some(y=>akey(y)===akey(x.addr))){
+      const s=a.find(y=>sameAddr(y,x.addr));if(s)spell.add(`${name}: kept “${s}” (${x.year} has “${x.addr}”)`);else a.push(x.addr);}
+    const other=[...new Map(v.map(x=>[norm(x.name),x.name])).values()].filter(n=>norm(n)!==norm(name));
+    if(other.length)merged.push(`${name}: also listed as ${other.join(", ")}`);
+    recs.push({k,name,addr:a[0]||"",addr2:a[1]||"",more:a.length>2,amt});}
+  const lo=r=>r.name.toLowerCase();recs.sort((a,b)=>lo(a)<lo(b)?-1:lo(a)>lo(b)?1:0);
+  return{years,recs,twice:[...new Set(twice)],merged,spell:[...spell]};}
+function near(a,b){ // 1-2 letters different
+  if(Math.abs(a.length-b.length)>2)return false;let p=[...Array(b.length+1).keys()];
+  for(let i=1;i<=a.length;i++){const q=[i];for(let j=1;j<=b.length;j++)q[j]=Math.min(p[j]+1,q[j-1]+1,p[j-1]+(a[i-1]!==b[j-1]));p=q;}
+  return p[b.length]<=2;}
+const digits=s=>(s.match(/\d+/g)||[]).join(" ");
+function sameAddr(a,b){const c=s=>String(s).replace(/(\d{5})-\d{4}\b/g,"$1").replace(/\b1\/2\b/g," ");a=c(a);b=c(b);
+  return digits(a)===digits(b)&&(akey(a)===akey(b)||(digits(a)!==""&&near(akey(a),akey(b))));}
+function suggest(recs){
+  const out=[],w=r=>r.k.split(" ").filter(x=>x!=="and").sort().join(" ");
+  for(let i=0;i<recs.length;i++)for(let j=i+1;j<recs.length;j++){
+    const a=recs[i],b=recs[j],id=pk(a.k,b.k);if(apart.has(id))continue;
+    const A=[a.addr,a.addr2].filter(s=>/\d/.test(s)),B=[b.addr,b.addr2].filter(s=>/\d/.test(s));
+    const why=A.some(x=>B.some(y=>sameAddr(x,y)))?"Same address":w(a)===w(b)?"Same words in a different order":a.k.length>7&&near(a.k,b.k)?"Almost the same spelling":"";
+    if(why)out.push({id,a,b,why});}
+  return out;}
+/* ---------- write .xlsx ---------- */
+const crcT=Array.from({length:256},(_,n)=>{for(let k=0;k<8;k++)n=n&1?0xEDB88320^(n>>>1):n>>>1;return n>>>0});
+const crc=u=>{let c=~0;for(const b of u)c=crcT[(c^b)&255]^(c>>>8);return~c>>>0};
+function zip(files){
+  const te=new TextEncoder(),parts=[],cen=[];let off=0;
+  for(const[n,s]of files){
+    const nm=te.encode(n),dt=te.encode(s),c=crc(dt),h=new DataView(new ArrayBuffer(30)),e=new DataView(new ArrayBuffer(46));
+    const put=(v,o)=>{v.setUint16(o,20,true);v.setUint16(o+2,0x800,true);v.setUint16(o+8,0x5C21,true);v.setUint32(o+10,c,true);v.setUint32(o+14,dt.length,true);v.setUint32(o+18,dt.length,true);v.setUint16(o+22,nm.length,true)};
+    h.setUint32(0,0x04034b50,true);put(h,4);e.setUint32(0,0x02014b50,true);e.setUint16(4,20,true);put(e,6);e.setUint32(42,off,true);
+    parts.push(h.buffer,nm,dt);cen.push(e.buffer,nm);off+=30+nm.length+dt.length;}
+  const size=cen.reduce((a,x)=>a+x.byteLength,0),z=new DataView(new ArrayBuffer(22));
+  z.setUint32(0,0x06054b50,true);z.setUint16(8,files.length,true);z.setUint16(10,files.length,true);z.setUint32(12,size,true);z.setUint32(16,off,true);
+  return new Blob([...parts,...cen,z.buffer],{type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"});}
+const L=n=>{let s="";for(n++;n;n=Math.floor((n-1)/26))s=String.fromCharCode(65+(n-1)%26)+s;return s};
+const esc=s=>String(s).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g,"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+function makeBook({years,recs}){
+  const span=years.length>1?`${years[0]}-${years[years.length-1]}`:years[0],Y=4,T=Y+years.length,R=T+1,H=3,F=4,E=F+recs.length-1;
+  const t=(c,r,v,s)=>filled(v)?`<c r="${L(c)}${r}" s="${s}" t="inlineStr"><is><t xml:space="preserve">${esc(v)}</t></is></c>`:`<c r="${L(c)}${r}" s="${s}"/>`;
+  const n=(c,r,v,s)=>v==null?`<c r="${L(c)}${r}" s="${s}"/>`:`<c r="${L(c)}${r}" s="${s}"><v>${v}</v></c>`;
+  const f=(c,r,x,v,s)=>`<c r="${L(c)}${r}" s="${s}"><f>${x}</f><v>${v}</v></c>`;
+  const sum=a=>Math.round(a.reduce((x,y)=>x+(y||0),0)*100)/100,row=(r,cells,ht)=>`<row r="${r}"${ht?` ht="${ht}" customHeight="1"`:""}>${cells.join("")}</row>`;
+  const b=[row(1,[t(1,1,`ERRC Donors ${span.replace("-"," - ")} (combined)`,1)],22),
+    row(H,["Account #","Name","Address","Address 2",...years,"Total","Remark"].map((h,c)=>t(c,H,h,2)),20)];
+  recs.forEach((x,i)=>{const r=F+i,vals=years.map(y=>x.amt[y]);
+    b.push(row(r,[n(0,r,i+1,3),t(1,r,x.name,4),t(2,r,x.addr,4),t(3,r,x.addr2,4),...vals.map((v,j)=>n(Y+j,r,v,5)),f(T,r,`SUM(${L(Y)}${r}:${L(T-1)}${r})`,sum(vals),5),t(R,r,"",4)]));});
+  const c=[...years.map(y=>recs.map(x=>x.amt[y]))],tot=c.map(sum),rg=j=>`${L(j)}${F}:${L(j)}${E}`;
+  b.push(row(E+1,[t(0,E+1,"",6),t(1,E+1,"TOTAL",6),t(2,E+1,`${recs.length} donors`,6),t(3,E+1,"",6),...tot.map((v,j)=>f(Y+j,E+1,`SUM(${rg(Y+j)})`,v,7)),f(T,E+1,`SUM(${rg(T)})`,sum(tot),7)]));
+  b.push(row(E+2,[t(1,E+2,"# of donors",8),...c.map((a,j)=>f(Y+j,E+2,`COUNT(${rg(Y+j)})`,a.filter(v=>v!=null).length,8))]));
+  const wch=(g,lo,hi)=>Math.min(hi,Math.max(lo,...recs.map(x=>g(x).length*1.05+2))),w=[11,wch(x=>x.name,24,48),wch(x=>x.addr,30,66),wch(x=>x.addr2,14,56),...years.map(()=>11),12,26];
+  const sh=`Donors ${span}`,ns='xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"',hd='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n',pr="http://schemas.openxmlformats.org/package/2006/",od="http://schemas.openxmlformats.org/officeDocument/2006/relationships";
+  const sheet=hd+`<worksheet ${ns}><sheetPr><pageSetUpPr fitToPage="1"/></sheetPr><dimension ref="A1:${L(R)}${E+2}"/><sheetViews><sheetView workbookViewId="0"><pane xSplit="2" ySplit="${H}" topLeftCell="C${F}" activePane="bottomRight" state="frozen"/><selection pane="topRight"/><selection pane="bottomLeft"/><selection pane="bottomRight" activeCell="C${F}" sqref="C${F}"/></sheetView></sheetViews><sheetFormatPr defaultRowHeight="16"/><cols>${w.map((x,i)=>`<col min="${i+1}" max="${i+1}" width="${x.toFixed(1)}" customWidth="1"/>`).join("")}</cols><sheetData>${b.join("")}</sheetData><autoFilter ref="A${H}:${L(R)}${E}"/><pageMargins left="0.4" right="0.4" top="0.5" bottom="0.5" header="0.3" footer="0.3"/><pageSetup paperSize="3" orientation="landscape" fitToWidth="1" fitToHeight="0"/><headerFooter><oddFooter>&amp;CPage &amp;P of &amp;N</oddFooter></headerFooter></worksheet>`;
+  const fo=(b,c,z)=>`<font>${b?"<b/>":""}<sz val="${z||12}"/><color rgb="${c||"FF000000"}"/><name val="Calibri"/><family val="2"/></font>`,xf=(nf,fo,fi,bo,al)=>`<xf numFmtId="${nf}" fontId="${fo}" fillId="${fi}" borderId="${bo}" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1"${al?` applyAlignment="1"><alignment ${al}/></xf>`:"/>"}`;
+  const side=k=>`<border><left/><right/>${k==="top"?'<top style="thin"><color rgb="FF000000"/></top><bottom/>':'<top/><bottom style="thin"><color rgb="FFBFBFBF"/></bottom>'}<diagonal/></border>`;
+  const styles=hd+`<styleSheet ${ns}><numFmts count="1"><numFmt numFmtId="164" formatCode="${esc(recs.some(x=>years.some(y=>(x.amt[y]||0)%1))?'$#,##0.00;-$#,##0.00;""':'$#,##0;-$#,##0;""')}"/></numFmts><fonts count="4">${fo()}${fo(1,0,16)}${fo(1,"FFFFFFFF")}${fo(1)}</fonts><fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF1F4E78"/><bgColor indexed="64"/></patternFill></fill></fills><borders count="3"><border><left/><right/><top/><bottom/><diagonal/></border>${side("bottom")}${side("top")}</borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="9">${xf(0,0,0,0)}${xf(0,1,0,0)}${xf(0,2,2,0,'horizontal="center" vertical="center"')}${xf(0,0,0,1,'horizontal="center"')}${xf(0,0,0,1)}${xf(164,0,0,1)}${xf(0,3,0,2)}${xf(164,3,0,2)}${xf(0,3,0,0)}</cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`;
+  return{name:`ERRC Donors ${span} combined.xlsx`,blob:zip([
+    ["[Content_Types].xml",hd+`<Types xmlns="${pr}content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>`],
+    ["_rels/.rels",hd+`<Relationships xmlns="${pr}relationships"><Relationship Id="rId1" Type="${od}/officeDocument" Target="xl/workbook.xml"/></Relationships>`],
+    ["xl/workbook.xml",hd+`<workbook ${ns} xmlns:r="${od}"><sheets><sheet name="${sh}" sheetId="1" r:id="rId1"/></sheets><definedNames><definedName name="_xlnm._FilterDatabase" localSheetId="0" hidden="1">'${sh}'!$A$${H}:$${L(R)}$${E}</definedName><definedName name="_xlnm.Print_Titles" localSheetId="0">'${sh}'!$${H}:$${H}</definedName></definedNames><calcPr calcId="191029" fullCalcOnLoad="1"/></workbook>`],
+    ["xl/_rels/workbook.xml.rels",hd+`<Relationships xmlns="${pr}relationships"><Relationship Id="rId1" Type="${od}/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="${od}/styles" Target="styles.xml"/></Relationships>`],
+    ["xl/styles.xml",styles],["xl/worksheets/sheet1.xml",sheet]])};}
+/* ---------- page ---------- */
+let files=[],ticked=new Set(),errs=[],result=null;
+async function addFiles(list){
+  errs=[];
+  for(const f of list){
+    if(f.name.startsWith("~$")||f.name.startsWith("."))continue;
+    try{if(/\.(xls|csv|numbers|pdf)$/i.test(f.name))throw Error("Please save it as an Excel .xlsx file first.");
+      const p=parseList(await readBook(await f.arrayBuffer()),f.name);
+      files=files.filter(x=>x.file!==f.name);files.push({file:f.name,...p});}
+    catch(e){errs.push(`${f.name}: ${e.message}`);}}
+  files.sort((a,b)=>a.year-b.year);draw();}
+function block(parent,title,items,open){if(!items.length)return;const d=el("details");d.open=!!open;d.append(el("summary",`${title} (${items.length})`));const u=el("ul");items.forEach(x=>u.append(el("li",x)));d.append(u);parent.append(d);}
+function draw(){
+  $("done").textContent="";const box=$("errs");box.replaceChildren(...errs.map(e=>el("div",e,"msg")));
+  $("res").hidden=!files.length;if(!files.length)return;
+  $("files").replaceChildren(...files.map(f=>{
+    const tr=el("tr"),y=el("input"),c=el("td");y.type="text";y.inputMode="numeric";y.maxLength=4;y.value=f.year;y.setAttribute("aria-label","Year for "+f.file);
+    y.onchange=()=>{f.year=y.value.trim();files.sort((a,b)=>a.year-b.year);draw()};c.append(y);
+    const x=el("button","Remove","x"),d=el("td");x.type="button";x.setAttribute("aria-label","Remove "+f.file);x.onclick=()=>{files=files.filter(z=>z!==f);errs=[];draw()};d.append(x);
+    tr.append(c,el("td",f.file),el("td",f.list.length,"n"),el("td",money(f.list.reduce((a,z)=>a+(z.amt||0),0)),"n"),d);return tr;}));
+  const ys=files.map(f=>f.year),bad=files.filter(f=>!/^20\d\d$/.test(f.year)),dup=ys.filter((y,i)=>y&&ys.indexOf(y)!==i);
+  if(bad.length)box.append(el("div",`Type the 4-digit year for: ${bad.map(f=>f.file).join(", ")}`,"msg"));
+  if(dup.length)box.append(el("div",`Two files are marked ${dup[0]}. Remove one, or fix its year.`,"msg"));
+  const ok=!bad.length&&!dup.length;$("go").disabled=!ok;$("ask").hidden=true;$("sum").textContent="";$("notes").replaceChildren();result=null;if(!ok)return;
+  const pairs=suggest(combine(files,[]).recs);ticked=new Set([...ticked].filter(t=>pairs.some(p=>p.id===t)));
+  $("ask").hidden=!pairs.length;
+  $("pairs").replaceChildren(...pairs.map((p,i)=>{
+    const d=el("div",null,"pair"),c=el("input"),l=el("label"),b=el("b",`${p.a.name}  =  ${p.b.name}`);c.type="checkbox";c.id="p"+i;l.htmlFor=c.id;c.checked=ticked.has(p.id);
+    c.onchange=()=>{c.checked?ticked.add(p.id):ticked.delete(p.id);$("done").textContent="";totals()};
+    l.append(b,el("br"),el("span",p.why+(p.why==="Same address"?": "+p.a.addr:""),"mute"));d.append(c,l);return d;}));
+  totals();}
+function totals(){
+  result=combine(files,ticked);const r=result.recs,n=$("notes");n.replaceChildren();
+  $("sum").textContent=`${r.length} donors, ${result.years.length} year${result.years.length>1?"s":""}, ${money(files.reduce((a,f)=>a+f.list.reduce((s,z)=>s+(z.amt||0),0),0))} in all.`;
+  block(n,"Please check these rows",[...files.flatMap(f=>f.notes.map(x=>`${f.year}, ${x}`)),...result.twice,...r.filter(x=>x.more).map(x=>`${x.name} has more than 2 addresses. The 2 newest were kept.`)],true);
+  block(n,"Donors with no address",r.filter(x=>!x.addr).map(x=>x.name));
+  block(n,"Addresses spelled differently (newest one kept)",result.spell);
+  block(n,"Names put together on one row",result.merged);}
+$("go").onclick=()=>{const b=makeBook(result),a=el("a");a.href=URL.createObjectURL(b.blob);a.download=b.name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000);$("done").textContent=`Done. Look in your Downloads folder for “${b.name}”.`;};
+$("drop").onclick=()=>$("pick").click();
+$("pick").onchange=e=>{addFiles([...e.target.files]);e.target.value=""};
+for(const t of["dragenter","dragover","dragleave","drop"])document.addEventListener(t,e=>{e.preventDefault();$("drop").classList.toggle("over",t==="dragenter"||t==="dragover");if(t==="drop")addFiles([...e.dataTransfer.files]);});
+</script></body></html>
