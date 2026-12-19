@@ -1,20 +1,30 @@
 # ERRC Donor List Combiner
 
-Puts yearly donor lists (Excel) into one Excel file: one row per donor, one column per year.
+Combine yearly donor lists in one Excel workbook with a column for each year.
 
 **Use it here: https://aastro444.github.io/errc-donor-list-combiner/**
 
-1. Drop in all the yearly files: Excel (.xlsx or .xls) or CSV. Check the year next to each one.
-2. Click **Make the Excel file**. It goes to your Downloads folder.
+1. Open the [combiner](https://aastro444.github.io/errc-donor-list-combiner/) and choose or drop in your Excel or CSV files. Check each year, row count and total.
+2. Use **Columns** to correct any headings. Select **Postal address** for each part of a mailing address and **Email** for dedicated email columns. The combiner also extracts email addresses from postal fields.
+3. Under **Review name matches**, compare the names, addresses, years and amounts. Choose **Merge donors** or **Keep separate**, then **Next pair**. Use the numbered buttons to revisit a decision. **Clear choice** returns a pair to pending.
+4. Check the contact details, then select **Make the Excel file**. You can export at any time. Pending pairs stay separate.
 
-It finds common headings by itself, such as Name, First Name and Last Name, Address, Amount, Donation or Gift. If it can't, it shows the list and you say which column is which. You can also click **Columns** next to any file to change them.
+## How matching works
 
-The same donor written two ways (a nickname, a middle initial, or last name first) goes on one row when the address is the same and at least 2 names match. Others stay on separate rows. The lists at the bottom of the page show what was put together and what was kept apart.
+Matching ignores capitalization, punctuation and extra spaces and treats “&” as “and”. Names that match under these rules share a row. Other name variations need approval. A shared address alone can mean two people in the same household. Check the source rows before merging.
+
+The **Donors** sheet uses the latest name, the newest available postal address, a previous address when available and a separate email column. Gifts for the same donor in the same year are added together.
+
+The **Review** sheet records name decisions, pending pairs, missing postal addresses, contact differences and source issues. Filter the Status column to see what needs attention. Account numbers link the sheets within this export and can change on the next export. To change a decision, return to the combiner and export again.
+
+Decisions last for the current set of files. Changing files, years or column mappings resets them. Reloading or closing the page clears the session.
+
+## File tips
 
 - One list per year. A file with one sheet per year works too.
-- Numbers and Google Sheets: export or download the list as Excel first.
-- Files with a password: save a copy without the password first.
+- Export Numbers and Google Sheets lists to Excel first.
+- For a password-protected file, save a separate unprotected copy first.
 
-**Privacy:** the files are read in your own browser. Nothing is uploaded, and the original files are not changed. Please do not add donor files to this repository.
+The files are read in your browser. Nothing is uploaded, and the originals stay unchanged. Both sheets contain private donor information. Keep donor files out of this repository.
 
 To use it without internet, download `index.html` and double-click it.

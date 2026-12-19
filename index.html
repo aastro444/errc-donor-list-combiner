@@ -3,52 +3,146 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:">
 <title>ERRC Donor List Combiner</title>
 <style>
-:root{--navy:#1F4E78;--line:#d5dbe1;--soft:#f4f7fa;--ok:#2c7a37;--bad:#b3261e}
+:root{--ink:#173454;--navy:#163f69;--blue:#195993;--teal:#096959;--line:#d5e0e9;--soft:#f3f7fb;--mute:#4d6276;--bad:#a63229;--ok:#076458}
 *{box-sizing:border-box}
-body{font:17px/1.5 -apple-system,"Helvetica Neue",Arial,sans-serif;color:#1d1d1f;background:#fff;margin:0}
-main{max-width:860px;margin:0 auto;padding:36px 22px 70px}
-h1{font-size:30px;color:var(--navy);margin:0 0 4px}
-h2{font-size:20px;color:var(--navy);margin:34px 0 8px}
-p{margin:6px 0}.mute{color:#5b6570;font-size:15px}
-#drop{display:block;width:100%;margin:20px 0 10px;padding:38px 20px;border:2px dashed #8fa9c0;border-radius:12px;background:var(--soft);color:var(--navy);font-family:inherit;font-weight:600;font-size:21px;line-height:1.4;text-align:center;cursor:pointer}
-#drop span{display:block;font-weight:400;font-size:15px;color:#5b6570}
-#drop.over,#drop:hover{background:#e3edf6;border-color:var(--navy)}
-:focus-visible{outline:3px solid #6aa5d8;outline-offset:2px}
-table{border-collapse:collapse;width:100%}
-th,td{text-align:left;padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:top}
-th{font-size:14px;color:#5b6570;font-weight:600}
+body{margin:0;background:#f5f8fb;color:var(--ink);font:16px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif}
+main{max-width:1000px;margin:auto;padding:38px 26px 72px}
+header,.row,.actions,.top,.side,.import,.foot,.brand{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+header,.top,.foot,.side{justify-content:space-between}
+header{padding-bottom:25px}.brand{flex-wrap:nowrap;gap:16px}
+h1,h2,h3,p{margin:0}
+h1{font-size:clamp(23px,3vw,31px);letter-spacing:-.75px;line-height:1.2}
+h2{font-size:21px;letter-spacing:-.35px}h3{font-size:17px}
+p{margin:5px 0}header p{margin-bottom:0}
+.mute,small{color:var(--mute);font-size:14px}
+svg{display:block;flex:none}.private{display:inline-flex;align-items:center;gap:6px;color:var(--teal);font-size:14px;font-weight:600}
+button,input,select{font:inherit;color:inherit}button,summary{cursor:pointer}button{border:0;background:transparent}
+button:disabled{opacity:.52;cursor:default}
+:focus-visible{outline:3px solid #3c91d6;outline-offset:3px}
+.use,#go,.secondary,.choose{padding:10px 17px;line-height:1.35;border-radius:8px;font-weight:600;font-size:15px}
+.use,#go,.choose{background:var(--navy);color:white;border:1px solid var(--navy)}
+.use:hover:not(:disabled),#go:hover:not(:disabled),#drop:hover .choose{background:#0d3055}
+.secondary{background:white;color:var(--navy);border:1px solid #adbfce}
+.secondary:hover:not(:disabled){background:#edf4fa}
+#drop{display:flex;width:100%;align-items:center;justify-content:center;gap:20px;text-align:left;padding:45px 26px;border:2px dashed #92abc3;border-radius:14px;background:#fff;color:var(--navy)}
+#drop .prompt{font-size:19px;font-weight:660;display:block}#drop .mute{display:block;margin-top:3px}
+#drop.over,#drop:hover{background:#eaf3fb;border-color:var(--blue)}
+#drop .choose{margin-left:12px;white-space:nowrap}
+#drop.compact{padding:13px 21px;justify-content:flex-start;gap:14px}
+#drop.compact svg{width:34px;height:34px}
+#drop.compact .prompt{font-size:16px}#drop.compact .choose{margin-left:auto}
+#intro{margin-top:28px;padding:0 10px}
+#intro h2{font-size:18px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+#intro .grid{margin-top:14px;gap:30px}
+#intro article{border-top:2px solid var(--line);padding:13px 0}
+.eyebrow{font-size:12px;font-weight:700;letter-spacing:1.15px;color:var(--teal);text-transform:uppercase;margin-bottom:5px}
+.panel{margin-top:20px;padding:22px 24px;background:white;border:1px solid var(--line);border-radius:14px;box-shadow:0 2px 5px #17345405;min-width:0}
+.top{gap:6px 16px}.total{font-weight:650;font-variant-numeric:tabular-nums;color:var(--navy)}
+.tablewrap,.scroll{overflow-x:auto;max-width:100%;margin-top:12px}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{text-align:left;padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:middle}
+th{font-size:13px;color:var(--mute);font-weight:600;background:var(--soft)}
+td:nth-child(2){overflow-wrap:anywhere;min-width:140px}
+td:last-child{text-align:right;white-space:nowrap}
 .n{text-align:right;font-variant-numeric:tabular-nums}
-input[type=text]{font:inherit;width:78px;padding:4px 8px;border:1px solid #9aa7b4;border-radius:6px}
-.x{border:0;background:none;color:#5b6570;font:inherit;font-size:15px;text-decoration:underline;cursor:pointer}
-.msg{padding:10px 14px;border-radius:8px;margin:8px 0;background:#fdecea;color:var(--bad)}
+input[type=text],select{width:71px;padding:5px 7px;border:1px solid #b7c6d5;border-radius:6px;background:white}
+select{width:auto;max-width:100%;font-size:14px}
+.x{border:0;background:none;color:var(--blue);font-size:14px;text-decoration:underline;text-underline-offset:3px;padding:5px}
+td .x+.x{margin-left:5px;color:var(--mute)}
+.msg{padding:10px 14px;border-radius:8px;margin:8px 0;background:#fdecea;color:var(--bad);overflow-wrap:anywhere}
 .warn{background:#fff6df;color:#6b4e00}
-.pick{background:var(--soft);padding:14px;border-radius:8px}.pick p{margin:0 0 8px}
-.scroll{overflow-x:auto;max-width:100%;border:1px solid var(--line);background:#fff}
-.scroll table{font-size:14px}.scroll th,.scroll td{padding:6px 8px;white-space:nowrap;max-width:210px;overflow:hidden;text-overflow:ellipsis}
-.scroll th:first-child,.scroll td:first-child{color:#5b6570}.scroll tr.on td{background:#eaf5ec}
-select{font:inherit;font-size:15px;padding:4px;border:1px solid #9aa7b4;border-radius:6px;background:#fff}
-.use{font:inherit;font-weight:600;color:#fff;background:var(--navy);border:0;border-radius:8px;padding:9px 16px;margin:10px 10px 0 0;cursor:pointer}
-td .x{display:block;padding:2px 0}
-#go{font-family:inherit;font-weight:600;font-size:20px;line-height:1;color:#fff;background:var(--navy);border:0;border-radius:10px;padding:18px 30px;margin:26px 0 8px;cursor:pointer}
-#go:disabled{background:#aab6c1;cursor:default}
-#done{color:var(--ok);font-weight:600}
-details{margin:14px 0;border-top:1px solid var(--line);padding-top:12px}summary{cursor:pointer;color:var(--navy)}
-ul{margin:8px 0;padding-left:22px}li{margin:3px 0}
+.pick{background:var(--soft);padding:14px;border-radius:8px;max-width:min(816px,72vw);text-align:left;white-space:normal}
+.pick p{margin:0 0 8px}.scroll{border:1px solid var(--line);background:#fff}
+.scroll th,.scroll td{padding:6px 8px;white-space:nowrap;max-width:210px;overflow:hidden;text-overflow:ellipsis;min-width:0;text-align:left}
+.scroll th:first-child,.scroll td:first-child{color:var(--mute)}.scroll tr.on td{background:#eaf5ec}
+#progress{accent-color:var(--teal);height:9px;width:106px}
+#pairs{position:relative;display:flex;gap:6px;flex-wrap:wrap;max-height:148px;overflow:auto;padding:5px;margin:11px -5px}
+#pairs button{border:1px solid #c9d6e0;border-radius:7px;background:white;font-size:14px;min-width:34px;height:34px;font-variant-numeric:tabular-nums}
+#pairs button.chosen{background:#e1f3ec;color:var(--teal);border-color:#acd5ca}
+#pairs button[aria-current=true]{background:var(--navy);border-color:var(--navy);color:white;font-weight:bold}
+#pairs button:hover{border-color:var(--blue)}
+#reason{font-size:15px;font-weight:600}#decision{color:var(--teal);font-size:14px;font-weight:600}
+#compare{margin:12px 0 16px}
+.record{padding:14px 16px;background:var(--soft);border:1px solid #dde6ee;border-radius:9px;min-width:0;overflow-wrap:anywhere}
+.record .amount{font-weight:650;color:var(--navy)}.record p{font-size:14px}
+.record .source{margin:9px 0 0;padding-top:8px;border-top:1px solid var(--line);font-variant-numeric:tabular-nums}
+#decisionBar{display:flex;align-items:center;flex-wrap:wrap;gap:12px;justify-content:space-between}
+#merge[aria-pressed=true],#apart[aria-pressed=true]{color:white;background:var(--teal);border-color:var(--teal)}
+#flash{color:var(--teal);font-size:14px}
+#resetMessage{margin-top:10px}#resetMessage:empty,#flash:empty{display:none}
+details{margin:12px 0 0;border-top:1px solid var(--line);padding-top:12px}summary{color:var(--navy);font-weight:550}
+ul{margin:8px 0;padding-left:22px}li{margin:3px 0;overflow-wrap:anywhere}
+#go{background:var(--teal);border-color:var(--teal);font-size:16px;padding:13px 21px}
+#done{color:var(--ok);font-size:15px;font-weight:600;overflow-wrap:anywhere}
+#done:empty{display:none}
+#sum{font-size:18px;font-weight:650}#pending{max-width:580px}
+footer{color:var(--mute);font-size:13px;margin-top:18px;text-align:center}
+@media(max-width:690px){
+ main{padding:23px 14px 50px}header{padding-bottom:16px}.brand svg{width:38px;height:38px}
+ .grid{grid-template-columns:1fr;gap:10px}#intro .grid{gap:8px}
+ #drop,#drop.compact{flex-direction:column;text-align:center;padding:22px 14px;gap:10px}
+ #drop .choose,#drop.compact .choose{margin:0}#drop.compact svg,#drop.compact .mute{display:none}
+ #drop.compact{flex-direction:row;justify-content:space-between;flex-wrap:wrap}
+ .panel{padding:15px 14px}.actions{gap:8px}.actions button{font-size:14px;padding:9px 11px}
+ #go{width:100%}.record{padding:12px}#progress{width:80px}
+ .tablewrap>table>thead{display:none}#files>tr{display:flex;align-items:center;flex-wrap:wrap;gap:6px;padding:8px 0;border-bottom:1px solid var(--line)}
+ #files>tr>td{display:block;padding:0;border:0;min-width:0}
+ #files>tr>td:nth-child(2){order:-1;flex-basis:100%;text-align:left}
+ #files>tr>td:nth-child(3):not(:empty):after{content:' rows'}
+ #files>tr>td:last-child{margin-left:auto}
+ .pick{max-width:calc(100vw - 62px)}
+}
 [hidden]{display:none!important}
 </style></head><body><main>
-<h1>ERRC Donor List Combiner</h1>
-<p>Puts the yearly donor lists into one Excel file: one row per donor, one column per year.</p>
-<button id="drop" type="button">Drop the yearly donor files here<span>or click to choose them. Excel (.xlsx or .xls) and CSV both work. You can pick all of them at once.</span></button>
+<header>
+ <div class="brand">
+  <svg width="50" height="50" viewBox="0 0 50 50" fill="none" aria-hidden="true"><rect width="50" height="50" rx="12" fill="#163f69"/><path d="M12 14h19v23H12z" fill="#91d7c7"/><rect x="18" y="10" width="20" height="24" rx="2" fill="white"/><path d="M23 16h10m-10 6h10m-10 6h6" stroke="#163f69" stroke-width="2" stroke-linecap="round"/></svg>
+  <div><h1>ERRC Donor List Combiner</h1><p class="mute">Combine yearly gifts in one Excel workbook.</p></div>
+ </div>
+ <span class="private"><svg width="16" height="18" viewBox="0 0 16 18" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="2" y="7" width="12" height="9" rx="2"/><path d="M4 7V5a4 4 0 0 1 8 0v2M8 10v3"/></svg>Files stay on this device</span>
+</header>
+<button id="drop" type="button">
+ <svg width="58" height="58" viewBox="0 0 58 58" fill="none" aria-hidden="true"><rect width="58" height="58" rx="14" fill="#e5eff9"/><path d="M17 38v4h24v-4M29 34V16m-8 8 8-8 8 8" stroke="#195993" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+ <span><span class="prompt" id="prompt">Drop yearly donor files here</span><span class="mute">Choose one or more Excel or CSV files.</span></span>
+ <span class="choose">Choose files</span>
+</button>
 <input id="pick" type="file" accept=".xlsx,.xlsm,.xls,.csv,.tsv,.txt" multiple hidden>
-<p class="mute">The files stay on this computer. Nothing is sent anywhere, and your original files are not changed.</p>
 <div id="errs" role="alert"></div>
-<section id="res" hidden>
-<h2>Your files</h2>
-<table><thead><tr><th>Year</th><th>File</th><th class="n">Donors</th><th class="n">Total</th><th></th></tr></thead><tbody id="files"></tbody></table>
-<button id="go" type="button">Make the Excel file</button>
-<p id="sum"></p><p id="done" role="status"></p>
-<div id="notes"></div>
+<section id="intro">
+ <h2>What’s in the workbook</h2>
+ <div class="grid">
+  <article><div class="eyebrow">Donors sheet</div><h3>Yearly gifts and contact details</h3><p class="mute">Each donor has a row with yearly amounts and a total. Email and postal addresses go in separate columns.</p></article>
+  <article><div class="eyebrow">Review sheet</div><h3>Name matches and missing information</h3><p class="mute">Compare similar names before you merge them. The sheet records your choices and flags missing postal addresses.</p></article>
+ </div>
 </section>
+<section id="res" hidden>
+ <div class="panel">
+  <div class="top"><h2>Your files</h2><span class="total" id="inputTotal"></span></div>
+  <div class="tablewrap"><table><thead><tr><th>Year</th><th>File</th><th class="n">Rows</th><th class="n">Total</th><th></th></tr></thead><tbody id="files"></tbody></table></div>
+  <p class="mute" id="resetMessage" role="status"></p>
+ </div>
+ <section class="panel" id="review" hidden>
+  <div class="top"><h2>Review name matches</h2><div class="row"><span id="count" class="mute"></span><progress id="progress" aria-label="Pairs reviewed"></progress></div></div>
+  <p class="mute">Exact names share a row, ignoring capitalization, punctuation, extra spaces and “&amp;” versus “and”. The pairs below stay separate until you approve a merge.</p>
+  <div id="pairs" role="group" aria-label="Choose a pair to review"></div>
+  <div aria-live="polite" aria-atomic="true">
+   <div class="top"><h3 id="reason"></h3><span id="decision"></span></div>
+   <div class="grid" id="compare"></div>
+  </div>
+  <div id="decisionBar">
+   <div class="actions"><button id="merge" class="use" type="button">Merge donors</button><button id="apart" class="secondary" type="button">Keep separate</button><button id="clear" class="x" type="button" hidden>Clear choice</button></div>
+   <div class="actions"><button id="prev" class="x" type="button">Previous</button><button id="next" class="secondary" type="button">Next pair →</button></div>
+  </div>
+  <p id="flash" role="status"></p>
+ </section>
+ <section id="checks" class="panel" hidden><div class="top"><h2>Check contact details</h2><span class="mute" id="contactCount"></span></div><div id="notes"></div></section>
+ <section class="panel" id="export" hidden>
+  <div class="foot"><div><p id="sum" aria-live="polite"></p><p class="mute" id="pending"></p></div><button id="go" type="button">Make the Excel file</button></div>
+  <p id="done" role="status"></p>
+ </section>
+</section>
+<footer>Your original files stay unchanged. Closing or reloading this page clears your files and choices.</footer>
 </main>
 <script>
 "use strict";
@@ -177,6 +271,30 @@ const NAME=/^((donors?|donor'?s|full|member|members?'?s?|contributor|giver)( ?\/
   AMT=/^((donation|gift|total|contribution|offering|pledge) ?)?amounts?( ?\(?(\$|usd)\)?)?$|^(total )?(donations?|gifts?|contributions?|offerings?)$/,
   ADDR=/address|street|^city|^state$|zip|postal|^apt|^unit$|^suite$|^town$/,NOTADDR=/phone|tel\b|mobile|cell|e-?mail|date|year|check|cheque|method|payment|fund|purpose|note|memo|remark|comment|receipt|\bid\b|^no\.?$|#|total|count|gender|title/;
 const head=r=>Array.from(r||[],c=>clean(c).toLowerCase().replace(/[:*]/g,"").trim());
+const emailHeader=s=>/\be[\s-]?mail(?:s|\s*address(?:es)?)?\b/i.test(s.replace(/_/g," "));
+function readContact(r,m,i,notes){
+  const emails=new Map(),postal=[];
+  // Process each cell separately so a street or ZIP cannot become part of an email.
+  function parse(value,isEmail){
+    const raw=clean(value);
+    if(!raw)return;
+    let found=false;
+    let rest=raw.replace(/(?:\be[\s-]?mail\s*:\s*|mailto:)?[<(\[]?([\p{L}\p{N}_.!#$%&'*+/=?^{}|~-]+@[\p{L}\p{N}-]+(?:\.[\p{L}\p{N}-]+)+)[>)\]]?/giu,(_,email)=>{
+      found=true;
+      const k=email.toLowerCase();
+      if(!emails.has(k))emails.set(k,email);
+      return " ";
+    });
+    if(found)rest=clean(rest.replace(/^[\s,;:|.\/<>-]+|[\s,;:|.\/<>-]+$/g,""));
+    if(rest.includes("@")||isEmail){
+      if(rest)notes.push("Row "+i+" has contact text to check (“"+raw+"”).");
+    }else if(rest)postal.push(rest);
+  }
+  for(const c of m.email||[])parse(r[c],true);
+  for(const c of m.addr)parse(r[c],false);
+  return {addr:clean(postal.join(" ")),emails:[...emails.values()]};
+}
+
 function findCols(rows){
   for(let i=1;i<Math.min(rows.length,40);i++){
     if(!rows[i])continue;const h=head(rows[i]),last=h.findIndex(c=>LAST.test(c)),first=h.findIndex(c=>FIRST.test(c));
@@ -184,18 +302,18 @@ function findCols(rows){
     if(first>=0&&last>=0){n=first;l=last}else if(n<0)n=h.findIndex(c=>NAME.test(c));
     if(a<0)a=h.findIndex(c=>AMT.test(c));
     if(n<0||a<0||a===n)continue;
-    const lo=Math.max(n,l),ad=new Set();
+    const lo=Math.max(n,l),ad=new Set(),email=h.flatMap((x,c)=>emailHeader(x)&&c!==n&&c!==l&&c!==a?[c]:[]);
     for(let c=lo+1;c<a;c++)if(!NOTADDR.test(h[c]||"")||/address|street/.test(h[c]))ad.add(c);
     h.forEach((x,c)=>{if(c===n||c===l||c===a||!ADDR.test(x)||/e-?mail/.test(x))return;ad.add(c);
       let e=c+1;while(e<h.length&&!h[e])e++;if(e<h.length)for(let k=c+1;k<e;k++)ad.add(k);});
-    return{name:n,last:l,addr:[...ad].filter(c=>c!==n&&c!==l&&c!==a).sort((x,y)=>x-y),amt:a,first:i+1};}
+    return{name:n,last:l,email,addr:[...ad].filter(c=>c!==n&&c!==l&&c!==a&&!email.includes(c)).sort((x,y)=>x-y),amt:a,first:i+1};}
   return null;}
 function guessCols(rows){ // only a starting point for the column picker
   const W=Math.max(0,...rows.slice(1,60).map(r=>r?r.length:0)),num=Array(W).fill(0),word=Array(W).fill(0);
   for(const r of rows.slice(1,60))if(r)for(let c=0;c<W;c++){if(!filled(r[c]))continue;const x=toAmount(r[c]);if(Number.isNaN(x)){if(/^\D*$/.test(clean(r[c])))word[c]++}else num[c]++;}
   const big=a=>Math.max(...a,0),n=word.findIndex(x=>x>0&&x>=big(word)*.6);let a=-1;num.forEach((x,c)=>{if(x>0&&c!==n&&x>=big(num)*.6)a=c});
   let f=rows.findIndex(r=>r&&n>=0&&a>=0&&filled(r[n])&&typeof toAmount(r[a])==="number"&&!Number.isNaN(toAmount(r[a])));
-  return{name:n,last:-1,addr:[],amt:a,first:f>0?f:2};}
+  return{name:n,last:-1,addr:[],email:[],amt:a,first:f>0?f:2};}
 function takeList(rows,m){
   const list=[],notes=[],W=Math.max(0,...rows.map(r=>r?r.length:0));
   for(let i=m.first;i<rows.length;i++){
@@ -205,7 +323,7 @@ function takeList(rows,m){
     if(!name){if(amt!==null)notes.push(`Row ${i}: ${Number.isNaN(amt)?"“"+clean(r[m.amt])+"”":money(amt)} has no name, so it was left out (a total, perhaps?).`);continue;}
     if(amt===null)notes.push(`Row ${i}: ${name} has no amount.`);
     if(Number.isNaN(amt))notes.push(`Row ${i}: ${name} has “${clean(r[m.amt])}” as the amount, which is not a number. It was left blank.`);
-    list.push({name,addr:clean(m.addr.map(c=>r[c]).filter(filled).map(clean).join(" ")),amt:Number.isNaN(amt)?null:amt});}
+    list.push({name,row:i,...readContact(r,m,i,notes),amt:Number.isNaN(amt)?null:amt});}
   const yc=head(rows[m.first-1]).indexOf("year");
   if(yc>=0&&yc<W){const ys=[...new Set(rows.slice(m.first).map(r=>r&&clean(r[yc])).filter(y=>/^20\d\d$/.test(y)))];
     if(ys.length>1)notes.unshift(`This list has several years in it (${ys.sort().join(", ")}), but they will all go in one column. Please make one file per year.`);}
@@ -226,24 +344,49 @@ function openFile(sheets,file){ // one entry for each list in the file
   return out;}
 /* ---------- combine ---------- */
 const key0=n=>norm(n)||n;
-function combine(files,same=[]){
-  const up={},root=k=>{while(up[k])k=up[k];return k};
-  for(const p of same){const[a,b]=p.map(root);if(a!==b)up[a]=b;}
-  const g=new Map(),years=files.map(f=>f.year).sort();
-  for(const f of[...files].sort((a,b)=>a.year-b.year))for(const x of f.list){
-    const k=root(key0(x.name));if(!g.has(k))g.set(k,[]);g.get(k).push({...x,year:f.year});}
-  const recs=[],twice=[],merged=[],spell=new Set();
-  for(const[k,v]of g){
-    const amt={},seen={};let name=v[v.length-1].name;
-    for(const x of v){if(seen[x.year])twice.push(`${x.name} is listed more than once in ${x.year}. The amounts were added together.`);seen[x.year]=1;
-      if(x.amt!==null)amt[x.year]=Math.round(((amt[x.year]||0)+x.amt)*100)/100;}
-    const a=[];for(const x of[...v].reverse())if(x.addr&&!a.some(y=>akey(y)===akey(x.addr))){
-      const s=a.find(y=>sameAddr(y,x.addr));if(s)spell.add(`${name}: kept “${s}” (${x.year} has “${x.addr}”)`);else a.push(x.addr);}
-    const other=[...new Map(v.map(x=>[norm(x.name),x.name])).values()].filter(n=>norm(n)!==norm(name));
-    if(other.length)merged.push(`${name}: also listed as ${other.join(", ")}`);
-    recs.push({k,name,addr:a[0]||"",addr2:a[1]||"",more:a.length>2,amt,all:a,yrs:new Set(v.map(x=>x.year))});}
-  const lo=r=>r.name.toLowerCase();recs.sort((a,b)=>lo(a)<lo(b)?-1:lo(a)>lo(b)?1:0);
-  return{years,recs,twice:[...new Set(twice)],merged,spell:[...spell]};}
+// Only explicit approvals may join two different name keys.
+function roots(edges){
+  const up=new Map();
+  function root(k){while(up.has(k))k=up.get(k);return k}
+  for(const pair of edges){
+    const a=root(pair.a.k),b=root(pair.b.k);
+    if(a!==b)up.set(a,b);
+  }
+  return root;
+}
+function combine(files,edges=[]){
+  const root=roots(edges), groups=new Map(),years=files.map(f=>f.year).sort();
+  for(const f of [...files].sort((a,b)=>a.year-b.year)){
+    for(const x of f.list){
+      const k=root(key0(x.name));
+      if(!groups.has(k))groups.set(k,[]);
+      groups.get(k).push({...x,year:f.year});
+    }
+  }
+  const recs=[];
+  for(const [k,entries] of groups){
+    const name=entries[entries.length-1].name;
+    const amt={},yrs=new Set(),duplicates=new Set(),emails=new Map(),all=[],variants=new Set();
+    for(const x of entries){
+      if(yrs.has(x.year))duplicates.add(x.year);
+      yrs.add(x.year);
+      if(x.amt!==null)amt[x.year]=Math.round(((amt[x.year]||0)+x.amt)*100)/100;
+    }
+    for(const x of [...entries].reverse()){
+      for(const email of x.emails){
+        if(!emails.has(email.toLowerCase()))emails.set(email.toLowerCase(),email);
+      }
+      if(!x.addr||all.some(y=>akey(y)===akey(x.addr)))continue;
+      const kept=all.find(y=>sameAddr(y,x.addr));
+      if(kept)variants.add("Kept “"+kept+"”. The "+x.year+" list shows “"+x.addr+"”.");
+      else all.push(x.addr);
+    }
+    recs.push({k,name,addr:all[0]||"",addr2:all[1]||"",email:[...emails.values()].join("; "),
+      emails:[...emails.values()],amt,yrs,all,entries,variants,duplicates});
+  }
+  recs.sort((a,b)=>a.name.localeCompare(b.name,"en",{sensitivity:"base"}));
+  return {years,recs,root};
+}
 function near(a,b){ // 1-2 letters different
   if(Math.abs(a.length-b.length)>2)return false;let p=[...Array(b.length+1).keys()];
   for(let i=1;i<=a.length;i++){const q=[i];for(let j=1;j<=b.length;j++)q[j]=Math.min(p[j]+1,q[j-1]+1,p[j-1]+(a[i-1]!==b[j-1]));p=q;}
@@ -251,20 +394,53 @@ function near(a,b){ // 1-2 letters different
 const digits=s=>(s.match(/\d+/g)||[]).join(" ");
 function sameAddr(a,b){const c=s=>String(s).replace(/(\d{5})-\d{4}\b/g,"$1").replace(/\b1\/2\b/g," ");a=c(a);b=c(b);
   return digits(a)===digits(b)&&(akey(a)===akey(b)||(digits(a)!==""&&near(akey(a),akey(b))));}
-/* Same donor, written differently? One row if the words are the same in another order, or if the address is the same,
-   at least 2 names match, and the two never gave in the same year. Anything else stays on separate rows. */
+/* Name and address similarity only produces suggestions. */
 const NICK={};for(const g of["joseph joe joey","virginia ginny","lawrence larry","raymond ray","robert bob rob bobby","william bill will billy","james jim jimmy","john jack johnny","michael mike","richard rick dick rich","thomas tom tommy","david dave","daniel dan danny","charles charlie chuck","edward ed eddie ted","elizabeth liz beth betty","katherine catherine kathy cathy kate katie","margaret peggy maggie","patricia pat patty pattie","susan sue","barbara barb","deborah debbie deb debra","kenneth ken","donald don","ronald ron","stephen steven steve","andrew andy drew","anthony tony","samuel sam","benjamin ben","matthew matt","christopher chris","timothy tim","gregory greg","jeffrey jeff","jennifer jenny jen","rebecca becky","pamela pam","cynthia cindy","frederick fred","gerald jerry","leonard len lenny","nicholas nick","peter pete","philip phillip phil","walter walt","albert al","alexander alex","theodore theo"]){const w=g.split(" ");for(const x of w)NICK[x]=w[0];}
 const words=k=>new Set(k.split(" ").filter(x=>x.length>1&&x!=="and").map(x=>NICK[x]||x));
-function sameDonors(recs){
-  const same=[],apart=[],w=r=>r.k.split(" ").filter(x=>x!=="and").sort(),W=recs.map(r=>w(r).join(" ")),T=recs.map(r=>words(r.k));
+function findPairs(recs){
+  const suggested=[],possible=[];
+  const tokens=recs.map(r=>r.k.split(" ").filter(x=>x!=="and").sort().join(" "));
+  const sets=recs.map(r=>words(r.k));
   for(let i=0;i<recs.length;i++)for(let j=i+1;j<recs.length;j++){
     const a=recs[i],b=recs[j];
-    if(W[i]===W[j]&&T[i].size>1){same.push([a.k,b.k]);continue}
-    const ad=a.all.some(x=>/\d/.test(x)&&b.all.some(y=>sameAddr(x,y)));
-    if(ad&&[...T[i]].filter(x=>T[j].has(x)).length>1&&![...a.yrs].some(y=>b.yrs.has(y)))same.push([a.k,b.k]);
-    else if(ad)apart.push(`${a.name} and ${b.name} (same address)`);
-    else if(a.k.length>7&&near(a.k,b.k))apart.push(`${a.name} and ${b.name} (almost the same spelling)`);}
-  return{same,apart};}
+    const reordered=tokens[i]===tokens[j]&&sets[i].size>1;
+    const sharedAddress=a.all.some(x=>/\d/.test(x)&&b.all.some(y=>sameAddr(x,y)));
+    const sharedEmail=a.emails.some(x=>b.emails.some(y=>x.toLowerCase()===y.toLowerCase()));
+    const sharedYear=[...a.yrs].some(y=>b.yrs.has(y));
+    const overlap=[...sets[i]].filter(x=>sets[j].has(x)).length;
+    let reason="";
+    if(reordered)reason="Same name parts in a different order.";
+    else if(sharedAddress&&overlap>1&&!sharedYear)reason="Similar names and matching postal addresses.";
+    else if(sharedAddress)reason="Shared postal address. These may be different donors.";
+    else if(sharedEmail)reason="Shared email. These may be different donors.";
+    else if(a.k.length>7&&near(a.k,b.k))reason="Similar spelling. Check both names.";
+    else continue;
+    const strong=reordered||(sharedAddress&&overlap>1&&!sharedYear);
+    if(sharedYear)reason+=" Both gave in the same year. Merging adds their gifts together.";
+    (strong?suggested:possible).push({a,b,reason,kind:strong?"Suggested match":"Possible match",choice:""});
+  }
+  return suggested.concat(possible);
+}
+const refs=r=>r.entries.map(x=>x.year+" row "+x.row).join(", ");
+const outcome=p=>p.choice==="merge"?"Merged":p.choice==="apart"?"Kept separate":"Pending";
+function reviewRows(files,book,pairs){
+  const rows=[],account=new Map(book.recs.map((r,i)=>[r.k,i+1]));
+  const id=r=>account.get(book.root(r.k));
+  for(const p of pairs){
+    const {a,b}=p;
+    rows.push([p.kind,outcome(p),a.name,b.name,p.reason,refs(a),refs(b),String(id(a)),String(id(b))]);
+  }
+  for(const r of book.recs){
+    const issue=(type,detail,state="Check")=>rows.push([type,state,r.name,"",detail,refs(r),"",String(id(r)),""]);
+    if(!r.addr)issue("Missing postal address",r.email?"Email only. Confirm a mailing address before sending mail.":"No postal address or email was found.");
+    if(r.emails.length>1)issue("Multiple emails","Confirm which email to use. "+r.email);
+    for(const year of r.duplicates)issue("Multiple gifts",year+" appears more than once. The amounts were added together.");
+    if(r.all.length>1)issue("Multiple addresses","Newest first. "+r.all.join(" / ")+(r.all.length>2?" Only the two newest are on the Donors sheet.":""));
+    for(const note of r.variants)issue("Address variation",note,"Newest kept");
+  }
+  for(const f of files)for(const note of f.notes)rows.push(["Source row","Check","","",note,f.year+" • "+label(f),"","",""]);
+  return rows;
+}
 /* ---------- write .xlsx ---------- */
 const crcT=Array.from({length:256},(_,n)=>{for(let k=0;k<8;k++)n=n&1?0xEDB88320^(n>>>1):n>>>1;return n>>>0});
 const crc=u=>{let c=~0;for(const b of u)c=crcT[(c^b)&255]^(c>>>8);return~c>>>0};
@@ -280,38 +456,68 @@ function zip(files){
   return new Blob([...parts,...cen,z.buffer],{type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"});}
 const L=n=>{let s="";for(n++;n;n=Math.floor((n-1)/26))s=String.fromCharCode(65+(n-1)%26)+s;return s};
 const esc=s=>String(s).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g,"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
-function makeBook({years,recs}){
-  const span=years.length>1?`${years[0]}-${years[years.length-1]}`:years[0],Y=4,T=Y+years.length,R=T+1,H=3,F=4,E=F+recs.length-1;
+function makeBook({years,recs,review}){
+  const span=years.length>1?`${years[0]}-${years[years.length-1]}`:years[0],Y=5,T=Y+years.length,R=T+1,H=3,F=4,E=F+recs.length-1;
   const t=(c,r,v,s)=>filled(v)?`<c r="${L(c)}${r}" s="${s}" t="inlineStr"><is><t xml:space="preserve">${esc(v)}</t></is></c>`:`<c r="${L(c)}${r}" s="${s}"/>`;
   const n=(c,r,v,s)=>v==null?`<c r="${L(c)}${r}" s="${s}"/>`:`<c r="${L(c)}${r}" s="${s}"><v>${v}</v></c>`;
   const f=(c,r,x,v,s)=>`<c r="${L(c)}${r}" s="${s}"><f>${x}</f><v>${v}</v></c>`;
   const sum=a=>Math.round(a.reduce((x,y)=>x+(y||0),0)*100)/100,row=(r,cells,ht)=>`<row r="${r}"${ht?` ht="${ht}" customHeight="1"`:""}>${cells.join("")}</row>`;
   const b=[row(1,[t(1,1,`ERRC Donors ${span.replace("-"," - ")} (combined)`,1)],22),
-    row(H,["Account #","Name","Address","Address 2",...years,"Total","Remark"].map((h,c)=>t(c,H,h,2)),20)];
+    row(H,["Account #","Name","Postal address","Previous address","Email",...years,"Total","Remark"].map((h,c)=>t(c,H,h,2)),20)];
   recs.forEach((x,i)=>{const r=F+i,vals=years.map(y=>x.amt[y]);
-    b.push(row(r,[n(0,r,i+1,3),t(1,r,x.name,4),t(2,r,x.addr,4),t(3,r,x.addr2,4),...vals.map((v,j)=>n(Y+j,r,v,5)),f(T,r,`SUM(${L(Y)}${r}:${L(T-1)}${r})`,sum(vals),5),t(R,r,"",4)]));});
+    b.push(row(r,[n(0,r,i+1,3),t(1,r,x.name,4),t(2,r,x.addr,4),t(3,r,x.addr2,4),t(4,r,x.email,4),...vals.map((v,j)=>n(Y+j,r,v,5)),f(T,r,`SUM(${L(Y)}${r}:${L(T-1)}${r})`,sum(vals),5),t(R,r,"",4)]));});
   const c=[...years.map(y=>recs.map(x=>x.amt[y]))],tot=c.map(sum),rg=j=>`${L(j)}${F}:${L(j)}${E}`;
-  b.push(row(E+1,[t(0,E+1,"",6),t(1,E+1,"TOTAL",6),t(2,E+1,`${recs.length} donors`,6),t(3,E+1,"",6),...tot.map((v,j)=>f(Y+j,E+1,`SUM(${rg(Y+j)})`,v,7)),f(T,E+1,`SUM(${rg(T)})`,sum(tot),7)]));
+  b.push(row(E+1,[t(0,E+1,"",6),t(1,E+1,"TOTAL",6),t(2,E+1,`${recs.length} donors`,6),t(3,E+1,"",6),t(4,E+1,"",6),...tot.map((v,j)=>f(Y+j,E+1,`SUM(${rg(Y+j)})`,v,7)),f(T,E+1,`SUM(${rg(T)})`,sum(tot),7)]));
   b.push(row(E+2,[t(1,E+2,"# of donors",8),...c.map((a,j)=>f(Y+j,E+2,`COUNT(${rg(Y+j)})`,a.filter(v=>v!=null).length,8))]));
-  const wch=(g,lo,hi)=>Math.min(hi,Math.max(lo,...recs.map(x=>g(x).length*1.05+2))),w=[11,wch(x=>x.name,24,48),wch(x=>x.addr,30,66),wch(x=>x.addr2,14,56),...years.map(()=>11),12,26];
+  const wch=(g,lo,hi)=>Math.min(hi,Math.max(lo,...recs.map(x=>g(x).length*1.05+2))),w=[16,wch(x=>x.name,28,76),wch(x=>x.addr,33,92),wch(x=>x.addr2,25,77),wch(x=>x.email,26,82),...years.map(()=>15),17,26];
   const sh=`Donors ${span}`,ns='xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"',hd='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n',pr="http://schemas.openxmlformats.org/package/2006/",od="http://schemas.openxmlformats.org/officeDocument/2006/relationships";
-  const sheet=hd+`<worksheet ${ns}><sheetPr><pageSetUpPr fitToPage="1"/></sheetPr><dimension ref="A1:${L(R)}${E+2}"/><sheetViews><sheetView workbookViewId="0"><pane xSplit="2" ySplit="${H}" topLeftCell="C${F}" activePane="bottomRight" state="frozen"/><selection pane="topRight"/><selection pane="bottomLeft"/><selection pane="bottomRight" activeCell="C${F}" sqref="C${F}"/></sheetView></sheetViews><sheetFormatPr defaultRowHeight="16"/><cols>${w.map((x,i)=>`<col min="${i+1}" max="${i+1}" width="${x.toFixed(1)}" customWidth="1"/>`).join("")}</cols><sheetData>${b.join("")}</sheetData><autoFilter ref="A${H}:${L(R)}${E}"/><pageMargins left="0.4" right="0.4" top="0.5" bottom="0.5" header="0.3" footer="0.3"/><pageSetup paperSize="3" orientation="landscape" fitToWidth="1" fitToHeight="0"/><headerFooter><oddFooter>&amp;CPage &amp;P of &amp;N</oddFooter></headerFooter></worksheet>`;
+// Use one worksheet template for both sheets. Text from input files stays literal.
+  function worksheet(widths,rows,last,filterEnd){
+    const end=L(widths.length-1);
+    const columns=widths.map((width,i)=>'<col min="'+(i+1)+'" max="'+(i+1)+'" width="'+width.toFixed(1)+'" customWidth="1"/>').join("");
+    return hd+'<worksheet '+ns+'><sheetPr><pageSetUpPr fitToPage="1"/></sheetPr><dimension ref="A1:'+end+last+'"/>'+
+      '<sheetViews><sheetView showGridLines="0" workbookViewId="0"><pane xSplit="2" ySplit="3" topLeftCell="C4" activePane="bottomRight" state="frozen"/>'+
+      '<selection pane="topRight"/><selection pane="bottomLeft"/><selection pane="bottomRight" activeCell="C4" sqref="C4"/></sheetView></sheetViews>'+
+      '<sheetFormatPr defaultRowHeight="18"/><cols>'+columns+'</cols><sheetData>'+rows.join("")+'</sheetData>'+
+      '<autoFilter ref="A3:'+end+filterEnd+'"/><pageMargins left="0.4" right="0.4" top="0.5" bottom="0.5" header="0.3" footer="0.3"/>'+
+      '<pageSetup paperSize="3" orientation="landscape" fitToWidth="1" fitToHeight="0"/><headerFooter><oddFooter>&amp;CPage &amp;P of &amp;N</oddFooter></headerFooter></worksheet>';
+  }
+  const sheet=worksheet(w,b,E+2,E);
+  const reviewWidths=[27,20,32,32,54,29,29,16,16];
+  const fields=["Item","Status","Name A","Name B","Details","Source A","Source B","Account A","Account B"];
+  const audit=[
+    row(1,[t(0,1,"Donor review "+span,1)],24),
+    row(2,[t(0,2,"Pending pairs remain separate. Use the account numbers to find records on the Donors sheet. Change decisions in the combiner and export again.",0)],22),
+    row(3,fields.map((value,c)=>t(c,3,value,2)),23)
+  ];
+  const records=review.length?review:[["Review","Complete","","","No issues or name matches to review.","","","",""]];
+  records.forEach((data,i)=>{
+    const r=i+4;
+    const height=Math.min(405,Math.max(30,...data.map((v,j)=>18*Math.ceil(v.length/(reviewWidths[j]*0.78))+8)));
+    const cells=data.map((value,j)=>{
+      const flagged=j===1&&["Pending","Check"].includes(value);
+      return t(j,r,value,flagged?10:9);
+    });
+    audit.push(row(r,cells,height));
+  });
+  const reviewEnd=records.length+3;
+  const reviewSheet=worksheet(reviewWidths,audit,reviewEnd,reviewEnd);
   const fo=(b,c,z)=>`<font>${b?"<b/>":""}<sz val="${z||12}"/><color rgb="${c||"FF000000"}"/><name val="Calibri"/><family val="2"/></font>`,xf=(nf,fo,fi,bo,al)=>`<xf numFmtId="${nf}" fontId="${fo}" fillId="${fi}" borderId="${bo}" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1"${al?` applyAlignment="1"><alignment ${al}/></xf>`:"/>"}`;
   const side=k=>`<border><left/><right/>${k==="top"?'<top style="thin"><color rgb="FF000000"/></top><bottom/>':'<top/><bottom style="thin"><color rgb="FFBFBFBF"/></bottom>'}<diagonal/></border>`;
-  const styles=hd+`<styleSheet ${ns}><numFmts count="1"><numFmt numFmtId="164" formatCode="${esc(recs.some(x=>years.some(y=>(x.amt[y]||0)%1))?'$#,##0.00;-$#,##0.00;""':'$#,##0;-$#,##0;""')}"/></numFmts><fonts count="4">${fo()}${fo(1,0,16)}${fo(1,"FFFFFFFF")}${fo(1)}</fonts><fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF1F4E78"/><bgColor indexed="64"/></patternFill></fill></fills><borders count="3"><border><left/><right/><top/><bottom/><diagonal/></border>${side("bottom")}${side("top")}</borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="9">${xf(0,0,0,0)}${xf(0,1,0,0)}${xf(0,2,2,0,'horizontal="center" vertical="center"')}${xf(0,0,0,1,'horizontal="center"')}${xf(0,0,0,1)}${xf(164,0,0,1)}${xf(0,3,0,2)}${xf(164,3,0,2)}${xf(0,3,0,0)}</cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`;
+  const styles=hd+`<styleSheet ${ns}><numFmts count="1"><numFmt numFmtId="164" formatCode="${esc(recs.some(x=>years.some(y=>(x.amt[y]||0)%1))?'$#,##0.00;-$#,##0.00;""':'$#,##0;-$#,##0;""')}"/></numFmts><fonts count="4">${fo()}${fo(1,0,16)}${fo(1,"FFFFFFFF")}${fo(1)}</fonts><fills count="4"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF1F4E78"/><bgColor indexed="64"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFFFEBC3"/><bgColor indexed="64"/></patternFill></fill></fills><borders count="3"><border><left/><right/><top/><bottom/><diagonal/></border>${side("bottom")}${side("top")}</borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="11">${xf(0,0,0,0)}${xf(0,1,0,0)}${xf(0,2,2,0,'horizontal="center" vertical="center"')}${xf(0,0,0,1,'horizontal="center"')}${xf(0,0,0,1)}${xf(164,0,0,1)}${xf(0,3,0,2)}${xf(164,3,0,2)}${xf(0,3,0,0)}${xf(0,0,0,1,'wrapText="1" vertical="center"')}${xf(0,3,3,1,'wrapText="1" vertical="center"')}</cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`;
   return{name:`ERRC Donors ${span} combined.xlsx`,blob:zip([
-    ["[Content_Types].xml",hd+`<Types xmlns="${pr}content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>`],
+    ["[Content_Types].xml",hd+`<Types xmlns="${pr}content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/worksheets/sheet2.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>`],
     ["_rels/.rels",hd+`<Relationships xmlns="${pr}relationships"><Relationship Id="rId1" Type="${od}/officeDocument" Target="xl/workbook.xml"/></Relationships>`],
-    ["xl/workbook.xml",hd+`<workbook ${ns} xmlns:r="${od}"><sheets><sheet name="${sh}" sheetId="1" r:id="rId1"/></sheets><definedNames><definedName name="_xlnm._FilterDatabase" localSheetId="0" hidden="1">'${sh}'!$A$${H}:$${L(R)}$${E}</definedName><definedName name="_xlnm.Print_Titles" localSheetId="0">'${sh}'!$${H}:$${H}</definedName></definedNames><calcPr calcId="191029" fullCalcOnLoad="1"/></workbook>`],
-    ["xl/_rels/workbook.xml.rels",hd+`<Relationships xmlns="${pr}relationships"><Relationship Id="rId1" Type="${od}/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="${od}/styles" Target="styles.xml"/></Relationships>`],
-    ["xl/styles.xml",styles],["xl/worksheets/sheet1.xml",sheet]])};}
+    ["xl/workbook.xml",hd+`<workbook ${ns} xmlns:r="${od}"><sheets><sheet name="${sh}" sheetId="1" r:id="rId1"/><sheet name="Review" sheetId="2" r:id="rId3"/></sheets><definedNames><definedName name="_xlnm._FilterDatabase" localSheetId="0" hidden="1">'${sh}'!$A$${H}:$${L(R)}$${E}</definedName><definedName name="_xlnm.Print_Titles" localSheetId="0">'${sh}'!$${H}:$${H}</definedName><definedName name="_xlnm._FilterDatabase" localSheetId="1" hidden="1">'Review'!$A$3:$I$${reviewEnd}</definedName><definedName name="_xlnm.Print_Titles" localSheetId="1">'Review'!$3:$3</definedName></definedNames><calcPr calcId="191029" fullCalcOnLoad="1"/></workbook>`],
+    ["xl/_rels/workbook.xml.rels",hd+`<Relationships xmlns="${pr}relationships"><Relationship Id="rId1" Type="${od}/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="${od}/styles" Target="styles.xml"/><Relationship Id="rId3" Type="${od}/worksheet" Target="worksheets/sheet2.xml"/></Relationships>`],
+    ["xl/styles.xml",styles],["xl/worksheets/sheet1.xml",sheet],["xl/worksheets/sheet2.xml",reviewSheet]])};}
 /* ---------- page ---------- */
 let files=[],errs=[],result=null;
 async function addFiles(list){
   errs=[];
   for(const f of list){
     if(f.name.startsWith("~$")||f.name.startsWith("."))continue;
-    try{const p=openFile(await readAny(await f.arrayBuffer(),f.name),f.name);files=files.filter(x=>x.file!==f.name);files.push(...p);}
+    try{const p=openFile(await readAny(await f.arrayBuffer(),f.name),f.name);files=files.filter(x=>x.file!==f.name);files.push(...p);invalidate();}
     catch(e){errs.push(`${f.name}: ${e instanceof RangeError||e instanceof TypeError?"I can't read this file. It may be damaged. Open it in Excel, save it as .xlsx, and try again.":e.message}`);}}
   files.sort((a,b)=>a.year-b.year);draw();}
 function block(parent,title,items,open){if(!items.length)return;const d=el("details");d.open=!!open;d.append(el("summary",`${title} (${items.length})`));const u=el("ul");items.forEach(x=>u.append(el("li",x)));d.append(u);parent.append(d);}
@@ -322,11 +528,11 @@ function picker(f){
     const rows=f.sheet.rows,g=f.m||findCols(rows)||guessCols(rows),W=Math.min(40,Math.max(1,...rows.slice(1,80).map(r=>r?r.length:0)));
     box.replaceChildren(el("p",f.m?"Above each column, say what it is.":"I could not find the headings I know. Above each column, say what it is. Please check my guesses."));
     if(f.sheets.length>1){const p=el("p"),l=el("label","Sheet: "),s=el("select");f.sheets.forEach((x,i)=>s.append(new Option(x.name,i,false,x===f.sheet)));
-      s.onchange=()=>{f.sheet=f.sheets[s.value];f.m=null;f.list=[];f.notes=[];fill()};l.append(s);p.append(l);box.append(p);}
+      s.onchange=()=>{invalidate();$("go").disabled=true;$("review").hidden=$("export").hidden=$("checks").hidden=true;f.sheet=f.sheets[s.value];f.m=null;f.list=[];f.notes=[];fill()};l.append(s);p.append(l);box.append(p);}
     const sc=el("div",null,"scroll"),t=el("table"),hr=el("tr"),sel=[],body=el("tbody");hr.append(el("th","Row"));
     for(let c=0;c<W;c++){const th=el("th"),s=el("select");s.setAttribute("aria-label","Column "+L(c));
-      for(const[v,x]of[["","(skip)"],["name","Name"],["last","Last name"],["addr","Address"],["amt","Amount"]])s.append(new Option(x,v));
-      s.value=c===g.name?"name":c===g.last?"last":c===g.amt?"amt":g.addr.includes(c)?"addr":"";sel.push(s);th.append(s);hr.append(th);}
+      for(const[v,x]of[["","(skip)"],["name","Name"],["last","Last name"],["addr","Postal address"],["email","Email"],["amt","Amount"]])s.append(new Option(x,v));
+      s.value=c===g.name?"name":c===g.last?"last":c===g.amt?"amt":g.addr.includes(c)?"addr":g.email.includes(c)?"email":"";sel.push(s);th.append(s);hr.append(th);}
     const p=el("p"),l=el("label","The first donor is in row "),n=el("input");n.type="text";n.inputMode="numeric";n.value=g.first;l.append(n);p.append(l);p.style.marginTop="10px";
     const paint=()=>{const st=+n.value||1,from=Math.max(1,Math.min(st-4,rows.length-9));body.replaceChildren();
       for(let i=from;i<Math.min(rows.length,from+9);i++){const r=el("tr",null,i>=st?"on":"");r.append(el("td",i));for(let c=0;c<W;c++)r.append(el("td",clean((rows[i]||[])[c])));body.append(r);}};
@@ -336,36 +542,155 @@ function picker(f){
       const of=v=>sel.flatMap((s,i)=>s.value===v?[i]:[]),nm=of("name"),la=of("last"),am=of("amt"),fr=+n.value;
       if(nm.length!==1||am.length!==1||la.length>1){er.textContent="Pick one Name column and one Amount column.";return}
       if(!(fr>=1&&fr<rows.length)){er.textContent="Type the row number of the first donor.";return}
-      const m={name:nm[0],last:la.length?la[0]:-1,addr:of("addr"),amt:am[0],first:fr},got=takeList(rows,m);
+      const m={name:nm[0],last:la.length?la[0]:-1,addr:of("addr"),email:of("email"),amt:am[0],first:fr},got=takeList(rows,m);
       if(!got.list.some(x=>x.amt!==null)){er.textContent="I found no donors with an amount there. Please check the columns and the row number.";return}
+      if(JSON.stringify([f.m?.name,f.m?.last,f.m?.addr,f.m?.email,f.m?.amt,f.m?.first])!==JSON.stringify([m.name,m.last,m.addr,m.email,m.amt,m.first]))invalidate();
       f.m=m;f.open=false;if(!f.year)f.year=yr(f.sheet.name);Object.assign(f,got);draw()};
     box.append(sc,p,er,ok);
     if(f.m){const no=el("button","Cancel","x");no.type="button";no.onclick=()=>{f.open=false;draw()};box.append(no);}};
   fill();return tr;}
 function draw(){
   $("done").textContent="";const box=$("errs");box.replaceChildren(...errs.map(e=>el("div",e,"msg")));
-  $("res").hidden=!files.length;if(!files.length)return;
+  $("drop").classList.toggle("compact",!!files.length);
+  $("prompt").textContent=files.length?"Add another file":"Drop yearly donor files here";
+  $("intro").hidden=!!files.length;
+  $("res").hidden=!files.length;
+  $("review").hidden=$("checks").hidden=$("export").hidden=true;
+  $("inputTotal").textContent="";
+  if(!files.length){$("resetMessage").textContent="";return;}
   $("files").replaceChildren(...files.flatMap(f=>{
     const tr=el("tr"),y=el("input"),c=el("td");y.type="text";y.inputMode="numeric";y.maxLength=4;y.value=f.year;y.setAttribute("aria-label","Year for "+label(f));
-    y.onchange=()=>{f.year=y.value.trim();files.sort((a,b)=>a.year-b.year);draw()};c.append(y);
-    const x=el("button","Remove","x"),d=el("td");x.type="button";x.setAttribute("aria-label","Remove "+label(f));x.onclick=()=>{files=files.filter(z=>z!==f);errs=[];draw()};
+    y.onchange=()=>{if(f.year!==y.value.trim())invalidate();f.year=y.value.trim();files.sort((a,b)=>a.year-b.year);draw()};c.append(y);
+    const x=el("button","Remove","x"),d=el("td");x.type="button";x.setAttribute("aria-label","Remove "+label(f));x.onclick=()=>{invalidate();files=files.filter(z=>z!==f);errs=[];draw()};
     const co=el("button","Columns","x");co.type="button";co.setAttribute("aria-label","Choose the columns in "+label(f));co.onclick=()=>{f.open=!f.open;draw()};d.append(co,x);
     tr.append(c,el("td",label(f)),el("td",f.m?f.list.length:"","n"),el("td",f.m?money(f.list.reduce((a,z)=>a+(z.amt||0),0)):"","n"),d);return f.open?[tr,picker(f)]:[tr];}));
   const ys=files.map(f=>f.year),bad=files.filter(f=>!/^20\d\d$/.test(f.year)),dup=ys.filter((y,i)=>y&&ys.indexOf(y)!==i);
   if(bad.length)box.append(el("div",`Type the 4-digit year for: ${bad.map(label).join(", ")}`,"msg"));
   const todo=files.filter(f=>!f.m);if(todo.length)box.append(el("div",`Pick the columns for: ${todo.map(label).join(", ")}`,"msg warn"));
   if(dup.length)box.append(el("div",`Two lists are marked ${dup[0]}. Remove one, or fix its year.`,"msg"));
-  const ok=!bad.length&&!dup.length&&!todo.length;$("go").disabled=!ok;$("sum").textContent="";$("notes").replaceChildren();result=null;if(!ok)return;
+  const ok=!bad.length&&!dup.length&&!todo.length&&!files.some(f=>f.open);$("go").disabled=!ok;$("sum").textContent="";$("notes").replaceChildren();result=null;if(!ok)return;
   totals();}
+let pairs=[],current=0,base=null;
+function invalidate(){
+  if(pairs.some(p=>p.choice))$("resetMessage").textContent="The input changed. Please review the new matches before exporting.";
+  pairs=[];current=0;base=null;
+}
 function totals(){
-  const d=sameDonors(combine(files).recs);result=combine(files,d.same);const r=result.recs,n=$("notes");n.replaceChildren();
-  $("sum").textContent=`${r.length} donors, ${result.years.length} year${result.years.length>1?"s":""}, ${money(files.reduce((a,f)=>a+f.list.reduce((s,z)=>s+(z.amt||0),0),0))} in all.`;
-  block(n,"Please check these rows",[...files.flatMap(f=>f.notes.map(x=>`${f.year}, ${x}`)),...result.twice,...r.filter(x=>x.more).map(x=>`${x.name} has more than 2 addresses. The 2 newest were kept.`)],true);
-  block(n,"Donors with no address",r.filter(x=>!x.addr).map(x=>x.name));
-  block(n,"Addresses spelled differently (newest one kept)",result.spell);
-  block(n,"Names put together on one row",result.merged);
-  block(n,"Similar names kept on separate rows",d.apart);}
-$("go").onclick=()=>{const b=makeBook(result),a=el("a");a.href=URL.createObjectURL(b.blob);a.download=b.name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000);$("done").textContent=`Done. Look in your Downloads folder for “${b.name}”.`;};
+  if(!base){
+    base=combine(files);
+    pairs=findPairs(base.recs);
+  }
+  result=combine(files,pairs.filter(p=>p.choice==="merge"));
+  result.review=reviewRows(files,result,pairs);
+  const total=files.reduce((n,f)=>n+f.list.reduce((sum,x)=>sum+(x.amt||0),0),0);
+  const rows=files.reduce((n,f)=>n+f.list.length,0);
+  $("inputTotal").textContent=rows+(rows===1?" row · ":" rows · ")+money(total);
+  $("sum").textContent=result.recs.length+(result.recs.length===1?" donor row · ":" donor rows · ")+money(total);
+  $("done").textContent="";
+  $("export").hidden=false;
+  const pending=pairs.filter(p=>!p.choice).length;
+  $("pending").textContent=(pending?pending+(pending===1?" undecided pair stays":" undecided pairs stay")+" separate. ":"")+"The Review sheet includes name decisions and records to check.";
+  const notes=$("notes"),noPost=result.recs.filter(r=>!r.addr);
+  notes.replaceChildren();
+  const mailOnly=noPost.filter(r=>r.email);
+  $("contactCount").textContent=noPost.length+(noPost.length===1?" missing postal address":" missing postal addresses");
+  block(notes,"Email only",mailOnly.map(r=>r.name+" — "+r.email));
+  block(notes,"No postal address or email",noPost.filter(r=>!r.email).map(r=>r.name));
+  const other=new Map();
+  for(const row of result.review.slice(pairs.length)){
+    if(row[0]==="Missing postal address")continue;
+    if(!other.has(row[0]))other.set(row[0],[]);
+    other.get(row[0]).push((row[2]||row[5])+" — "+row[4]);
+  }
+  for(const [type,list] of other)block(notes,type,list,type==="Source row");
+  $("checks").hidden=!notes.children.length;
+  showPair();
+}
+function person(r){
+  const article=el("article",null,"record"),top=el("div",null,"side");
+  const gifts=Object.values(r.amt);
+  top.append(el("h3",r.name),el("span",gifts.length?money(gifts.reduce((x,y)=>x+y,0)):"No amount","amount"));
+  article.append(top,el("p",r.addr||"No postal address","mute"));
+  if(r.addr2)article.append(el("p","Earlier address — "+r.addr2,"mute"));
+  if(r.email)article.append(el("p",r.email,"mute"));
+  const source=el("div",null,"source");
+  for(const x of r.entries){
+    const line=el("div",null,"side");
+    line.append(el("small",x.year+", row "+x.row),el("small",x.amt===null?"No amount":money(x.amt)));
+    source.append(line);
+  }
+  article.append(source);
+  return article;
+}
+function showPair(){
+  $("review").hidden=!pairs.length;
+  if(!pairs.length)return;
+  const p=pairs[current],n=pairs.filter(q=>q.choice).length;
+  $("count").textContent=n+" of "+pairs.length+" reviewed";
+  $("progress").max=pairs.length;$("progress").value=n;
+  $("pairs").replaceChildren(...pairs.map((q,i)=>{
+    const b=el("button",String(i+1),q.choice?"chosen":"");
+    b.type="button";
+    b.title=q.a.name+" / "+q.b.name+" — "+outcome(q);
+    b.setAttribute("aria-label","Pair "+(i+1)+", "+b.title);
+    b.setAttribute("aria-current",String(i===current));
+    b.onclick=()=>move(i,true);
+    return b;
+  }));
+  $("reason").textContent=p.kind+" "+(current+1)+" of "+pairs.length+" · "+p.reason;
+  $("decision").textContent=p.choice?outcome(p):"Pending · separate";
+  $("compare").replaceChildren(person(p.a),person(p.b));
+  $("merge").setAttribute("aria-pressed",String(p.choice==="merge"));
+  $("apart").setAttribute("aria-pressed",String(p.choice==="apart"));
+  $("clear").hidden=!p.choice;
+  $("prev").disabled=current===0;
+  $("next").disabled=current===pairs.length-1;
+  $("flash").textContent="";
+}
+function move(index,focus){
+  if(!pairs[index])return;
+  current=index;showPair();
+  const active=$("pairs").children[current];
+  if(focus)active.focus({preventScroll:true});
+  const nav=$("pairs");
+  if(active.offsetTop<nav.scrollTop||active.offsetTop+active.offsetHeight>nav.scrollTop+nav.clientHeight)
+    nav.scrollTop=active.offsetTop;
+}
+function choose(choice){
+  const p=pairs[current];
+  if(!p||p.choice===choice)return;
+  const others=pairs.filter(q=>q!==p&&q.choice==="merge");
+  const root=roots(choice==="merge"?others.concat(p):others);
+  const connected=q=>root(q.a.k)===root(q.b.k);
+  if(choice==="merge"){
+    const conflict=pairs.find(q=>q.choice==="apart"&&q!==p&&connected(q));
+    if(conflict){
+      $("flash").textContent="This conflicts with pair "+(pairs.indexOf(conflict)+1)+". Check that choice first.";
+      return;
+    }
+    const linked=pairs.filter(q=>q!==p&&!q.choice&&connected(q));
+    if(linked.length){
+      const names=linked.map(q=>q.a.name+" / "+q.b.name).join("\n");
+      if(!confirm("This also joins the following pairs through other approved matches. Approve these merges too?\n"+names))return;
+      for(const q of linked)q.choice="merge";
+    }
+  }else if(connected(p)){
+    const related=others.filter(q=>q.a.k===p.a.k||q.b.k===p.a.k);
+    if(!confirm("Separating this pair also clears "+related.length+" linked approval(s) for "+p.a.name+". Continue?"))return;
+    for(const q of related)q.choice="";
+  }
+  p.choice=choice;
+  $("resetMessage").textContent="";
+  totals();
+  if(!choice)$("merge").focus({preventScroll:true});
+  $("flash").textContent=choice==="merge"?"Merged in the workbook. The most recent name is used.":choice==="apart"?"These donors will have separate rows.":"Choice cleared. The donors will stay separate.";
+}
+$("merge").onclick=()=>choose("merge");
+$("apart").onclick=()=>choose("apart");
+$("clear").onclick=()=>choose("");
+$("prev").onclick=()=>move(current-1);
+$("next").onclick=()=>move(current+1);
+$("go").onclick=()=>{if(!result)return;const b=makeBook(result),a=el("a");a.href=URL.createObjectURL(b.blob);a.download=b.name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000);$("done").textContent=`Done. Look in your Downloads folder for “${b.name}”.`;};
 $("drop").onclick=()=>$("pick").click();
 $("pick").onchange=e=>{addFiles([...e.target.files]);e.target.value=""};
 for(const t of["dragenter","dragover","dragleave","drop"])document.addEventListener(t,e=>{e.preventDefault();$("drop").classList.toggle("over",t==="dragenter"||t==="dragover");if(t==="drop")addFiles([...e.dataTransfer.files]);});
